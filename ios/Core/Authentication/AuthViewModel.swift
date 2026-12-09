@@ -57,16 +57,22 @@ final class AuthViewModel: ObservableObject {
                 )
             )
 
-            try await ensureUserFoundation(
-                userID: session.user.id,
-                email: session.user.email,
-                displayName: googleResult.user.profile?.name
-            )
+            // The Supabase session is valid even if optional profile bootstrap needs a retry.
             email = session.user.email
+
+            do {
+                try await ensureUserFoundation(
+                    userID: session.user.id,
+                    email: session.user.email,
+                    displayName: googleResult.user.profile?.name
+                )
+            } catch {
+                errorMessage = "Вход выполнен, но не удалось подготовить профиль. Попробуй перезапустить приложение."
+            }
         } catch is CancellationError {
             // A cancelled Google sign-in is a normal user action.
         } catch {
-            errorMessage = "Не удалось войти через Google. Проверь подключение и попробуй снова."
+            errorMessage = "Не удалось войти через Google. Проверь подключение и настройки OAuth."
         }
     }
 
@@ -87,9 +93,11 @@ final class AuthViewModel: ObservableObject {
         displayName: String?
     ) async throws {
         let trimmedName = displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let safeName = (trimmedName?.isEmpty == false ? trimmedName : nil)
-            ?? emailName(from: email)
-            ?? "NEXO user"
+        let safeName = String(
+            ((trimmedName?.isEmpty == false ? trimmedName : nil)
+                ?? emailName(from: email)
+                ?? "NEXO user").prefix(40)
+        )
 
         try await insertIfMissing(
             ProfileFoundationRecord(id: userID, displayName: safeName),
