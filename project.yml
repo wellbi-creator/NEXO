@@ -10,7 +10,6 @@ settings:
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     TARGETED_DEVICE_FAMILY: "1"
     INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
-    INFOPLIST_KEY_UIRequiresFullScreen: YES
     INFOPLIST_KEY_CFBundleDisplayName: NEXO
     PRODUCT_BUNDLE_IDENTIFIER: app.nexo.ios
     CODE_SIGN_STYLE: Automatic
@@ -69,6 +68,3 @@ targets:
       - path: ios/Tests
     dependencies:
       - target: NEXO
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.nexo.ios.tests
