@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor
 final class NEXOContactsViewModel: ObservableObject {
     @Published private(set) var contacts: [NEXOProfile] = []
-    @Published private(set) var incomingRequests: [(request: NEXOContactRequest, profile: NEXOProfile)] = []
+    @Published private(set) var incomingRequests: [NEXOIncomingContactRequest] = []
     @Published private(set) var isLoading = false
     @Published private(set) var isSending = false
     @Published var username = ""
@@ -137,7 +137,7 @@ struct ContactsHomeView: View {
                         if !viewModel.incomingRequests.isEmpty {
                             VStack(alignment: .leading, spacing: 12) {
                                 sectionTitle("Запросы")
-                                ForEach(viewModel.incomingRequests, id: \.request.id) { item in
+                                ForEach(viewModel.incomingRequests) { item in
                                     HStack(spacing: 12) {
                                         avatar
                                         VStack(alignment: .leading, spacing: 3) {
