@@ -1,0 +1,24 @@
+# Xcode
+.DS_Store
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+.build/
+.swiftpm/
+
+# Secrets and signing material
+.env
+.env.*
+!.env.example
+*.p12
+*.mobileprovision
+*.provisionprofile
+*.pem
+*.p8
+*.key
+secrets/
+supabase/.temp/
+supabase/.branches/
