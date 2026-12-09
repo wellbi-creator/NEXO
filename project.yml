@@ -9,7 +9,6 @@ settings:
     SWIFT_VERSION: "6.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     TARGETED_DEVICE_FAMILY: "1"
-    GENERATE_INFOPLIST_FILE: YES
     INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
     INFOPLIST_KEY_CFBundleDisplayName: NEXO
     PRODUCT_BUNDLE_IDENTIFIER: app.nexo.ios
@@ -37,6 +36,7 @@ targets:
       - package: supabase-swift
         product: Supabase
     info:
+      path: ios/Resources/Info.plist
       properties:
         GIDClientID: "1078443945780-pd2dccra5has5kd1udmildd9co3dj74j.apps.googleusercontent.com"
         GIDServerClientID: "1078443945780-3e9o12876idhec1lbkhhrd1eba3kfsft.apps.googleusercontent.com"
