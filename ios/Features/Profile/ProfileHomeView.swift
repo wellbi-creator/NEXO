@@ -89,7 +89,7 @@ final class ProfileViewModel: ObservableObject {
     }
 }
 
-private struct NEXOProfile: Codable, Sendable, Identifiable {
+struct NEXOProfile: Codable, Sendable, Identifiable {
     let id: UUID
     let username: String?
     let displayName: String
@@ -103,7 +103,7 @@ private struct NEXOProfile: Codable, Sendable, Identifiable {
     }
 }
 
-private struct NEXOProfileUpdate: Encodable, Sendable {
+struct NEXOProfileUpdate: Encodable, Sendable {
     let username: String?
     let displayName: String
     let bio: String
