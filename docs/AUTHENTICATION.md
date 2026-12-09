@@ -1,38 +1,39 @@
-# NEXO Authentication Blueprint
+# NEXO Authentication
 
-## Initial sign-in
+## Current sign-in flow
 
-Google OAuth through Supabase Auth is the current product decision. The iOS app is a public native client; it must not contain a Google client secret, Supabase secret key or service-role key.
+NEXO uses native Google Sign-In on iOS and Supabase Auth as its identity/session provider.
 
-## Native iOS flow
+1. Google Sign-In SDK obtains an ID token and access token.
+2. The iOS app sends those tokens to Supabase using `signInWithIdToken`.
+3. Supabase creates or restores the authenticated user session.
+4. The app creates the initial `profiles`, `user_preferences`, and `user_privacy_settings` rows. Existing rows are preserved.
 
-- Use the official Supabase Swift SDK through Swift Package Manager.
-- Use the native OAuth flow and PKCE where supported by the SDK.
-- Return to the app through a dedicated URL scheme / universal link.
-- Register the exact redirect URI in Supabase Auth URL Configuration.
-- Validate callback handling and rely on the SDK's session exchange/refresh implementation.
-- Store session credentials using the SDK's secure storage behavior; never log tokens.
-- Support sign-out and session revocation.
+## OAuth client configuration
 
-## Provider setup required
+- iOS Client ID: stored in the iOS app configuration.
+- Web Client ID: supplied as the Google Sign-In server client ID.
+- Google Client Secret: configured only in Supabase Dashboard. Never commit it or embed it in the app.
+- Supabase provider: Google must be enabled and both client IDs must be registered in its Client IDs field.
+- Supabase callback URL for the Web OAuth client: `https://hobeobaomigyiinpudnc.supabase.co/auth/v1/callback`.
 
-Google sign-in requires a Google Cloud OAuth client configuration and enabling Google as a provider in Supabase Auth. Provider client credentials are configured in Supabase Dashboard, not committed to GitHub or embedded in the app.
+For the native iOS ID-token flow, Supabase's current Google guide instructs enabling **Skip nonce check** in Authentication → Providers → Google. Revisit this setting if the authentication flow is changed to pass and verify a nonce.
 
-## Redirect scheme
+## iOS URL scheme
 
-The final bundle identifier and callback scheme must be chosen before enabling Google OAuth. Current provisional bundle identifier: app.nexo.ios. Proposed callback scheme: nexo. Confirm that scheme is unique and register the exact redirect URI before implementation.
+The app registers the reversed iOS Client ID as a URL scheme:
 
-## Authorization
+`com.googleusercontent.apps.1078443945780-pd2dccra5has5kd1udmildd9co3dj74j`
 
-Authentication establishes identity; it does not automatically grant access to another user's data. Every database table and Edge Function must enforce authorization independently through RLS or server-side checks.
+## Client-side security
 
-## Test matrix
+The app contains only the Supabase publishable key. Never include a Supabase secret/service-role key, database password, or Google Client Secret in the iOS bundle or Git repository. Database access remains protected by Row Level Security.
 
-- First-time Google sign-in
-- Returning session restore
-- Cancelled OAuth
-- Invalid/mismatched redirect
-- Expired access token and refresh
-- Sign-out and revoked session
-- Account deletion and subsequent stale-token behavior
-- Two-user isolation tests for all private resources
+## Package versions
+
+- GoogleSignIn-iOS: 10.1.0
+- supabase-swift: 2.55.8 (stable v2 line; v3 is currently alpha)
+
+## Current limitations
+
+The current signed-in screen is an authentication milestone, not the finished chat interface. Account profile editing, contact-aware profile access, messaging, realtime subscriptions, and push notifications are separate implementation steps.
