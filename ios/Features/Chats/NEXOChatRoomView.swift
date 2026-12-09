@@ -8,11 +8,18 @@ final class NEXOChatRoomViewModel: ObservableObject {
     @Published private(set) var messages: [NEXOMessage] = []
     @Published private(set) var currentUserID: UUID?
     @Published private(set) var isSending = false
+    @Published private(set) var peerIsTyping = false
+    @Published private(set) var peerReadAt: Date?
     @Published var errorMessage: String?
 
     let conversationID: UUID
     private let service = NEXOMessagingService()
     private let supabase = NEXOSupabase.client
+    private var typingDebounceTask: Task<Void, Never>?
+
+    var lastOutgoingMessageID: UUID? {
+        messages.last(where: { $0.senderID == currentUserID })?.id
+    }
 
     init(conversationID: UUID) {
         self.conversationID = conversationID
@@ -23,8 +30,39 @@ final class NEXOChatRoomViewModel: ObservableObject {
             currentUserID = try await service.currentUserID()
             messages = try await service.loadMessages(conversationID: conversationID)
             try await service.markConversationRead(conversationID)
+            peerReadAt = try await service.loadPeerReadAt(conversationID: conversationID)
+            peerIsTyping = try await service.loadPeerTyping(conversationID: conversationID)
         } catch {
             errorMessage = "Не удалось загрузить сообщения. Проверь подключение."
+        }
+    }
+
+    func draftDidChange(_ value: String) {
+        typingDebounceTask?.cancel()
+        let hasText = !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard hasText else {
+            Task { await stopTyping() }
+            return
+        }
+
+        typingDebounceTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            await self?.setTyping(true)
+        }
+    }
+
+    func stopTyping() async {
+        typingDebounceTask?.cancel()
+        typingDebounceTask = nil
+        await setTyping(false)
+    }
+
+    private func setTyping(_ value: Bool) async {
+        do {
+            try await service.setTyping(value, conversationID: conversationID)
+        } catch {
+            // Typing is best-effort and must never block sending messages.
         }
     }
 
@@ -33,9 +71,11 @@ final class NEXOChatRoomViewModel: ObservableObject {
         isSending = true
         errorMessage = nil
         defer { isSending = false }
+        await stopTyping()
         do {
             try await service.sendMessage(text, conversationID: conversationID)
             messages = try await service.loadMessages(conversationID: conversationID)
+            peerReadAt = try await service.loadPeerReadAt(conversationID: conversationID)
         } catch {
             errorMessage = "Сообщение не отправлено. Попробуй ещё раз."
         }
@@ -54,8 +94,47 @@ final class NEXOChatRoomViewModel: ObservableObject {
             do {
                 messages = try await service.loadMessages(conversationID: conversationID)
                 try await service.markConversationRead(conversationID)
+                peerReadAt = try await service.loadPeerReadAt(conversationID: conversationID)
             } catch {
                 errorMessage = "Не удалось обновить сообщения."
+            }
+        }
+        await channel.unsubscribe()
+    }
+
+    func observeReadMarkers() async {
+        let channel = await supabase.channel("nexo-read-\(conversationID.uuidString)")
+        let changes = await channel.postgresChange(
+            UpdateAction.self,
+            schema: "public",
+            table: "conversation_members"
+        )
+        await channel.subscribe()
+        for await _ in changes {
+            guard !Task.isCancelled else { break }
+            do {
+                peerReadAt = try await service.loadPeerReadAt(conversationID: conversationID)
+            } catch {
+                errorMessage = "Не удалось обновить статус прочтения."
+            }
+        }
+        await channel.unsubscribe()
+    }
+
+    func observeTyping() async {
+        let channel = await supabase.channel("nexo-typing-\(conversationID.uuidString)")
+        let changes = await channel.postgresChange(
+            AnyAction.self,
+            schema: "public",
+            table: "conversation_typing"
+        )
+        await channel.subscribe()
+        for await _ in changes {
+            guard !Task.isCancelled else { break }
+            do {
+                peerIsTyping = try await service.loadPeerTyping(conversationID: conversationID)
+            } catch {
+                peerIsTyping = false
             }
         }
         await channel.unsubscribe()
@@ -94,9 +173,9 @@ struct NEXOChatRoomView: View {
                         Text(title)
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(.white)
-                        Text("Личный чат")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.45))
+                        Text(viewModel.peerIsTyping ? "печатает…" : "Личный чат")
+                            .font(.system(size: 11, weight: viewModel.peerIsTyping ? .medium : .regular))
+                            .foregroundStyle(viewModel.peerIsTyping ? Color.nexoPurple : .white.opacity(0.45))
                     }
                     Spacer()
                 }
@@ -141,6 +220,9 @@ struct NEXOChatRoomView: View {
                         .padding(.horizontal, 15)
                         .padding(.vertical, 12)
                         .background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 22))
+                        .onChange(of: draft) { _, value in
+                            viewModel.draftDidChange(value)
+                        }
 
                     Button {
                         let outgoing = draft
@@ -169,11 +251,20 @@ struct NEXOChatRoomView: View {
             await viewModel.load()
             await viewModel.observeMessages()
         }
+        .task { await viewModel.observeTyping() }
+        .task { await viewModel.observeReadMarkers() }
+        .onDisappear {
+            Task { await viewModel.stopTyping() }
+        }
     }
 
     @ViewBuilder
     private func messageBubble(_ message: NEXOMessage) -> some View {
         let isMine = message.senderID == viewModel.currentUserID
+        let isRead = isMine
+            && message.id == viewModel.lastOutgoingMessageID
+            && (viewModel.peerReadAt.map { $0 >= message.createdAt } ?? false)
+
         HStack {
             if isMine { Spacer(minLength: 48) }
             VStack(alignment: .trailing, spacing: 5) {
@@ -181,9 +272,16 @@ struct NEXOChatRoomView: View {
                     .font(.system(size: 15))
                     .foregroundStyle(isMine ? .black : .white)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(message.createdAt, style: .time)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(isMine ? .black.opacity(0.48) : .white.opacity(0.42))
+                HStack(spacing: 5) {
+                    Text(message.createdAt, style: .time)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(isMine ? .black.opacity(0.48) : .white.opacity(0.42))
+                    if isRead {
+                        Text("Прочитано")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Color.nexoPurple)
+                    }
+                }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
