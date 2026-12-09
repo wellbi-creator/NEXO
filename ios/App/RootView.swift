@@ -4,13 +4,20 @@ struct RootView: View {
     @StateObject private var authViewModel = AuthViewModel()
 
     var body: some View {
-        Group {
-            if authViewModel.isAuthenticated {
-                MainTabView(authViewModel: authViewModel)
-            } else {
-                WelcomeView(viewModel: authViewModel)
+        ZStack {
+            Color.nexoObsidian
+                .ignoresSafeArea()
+
+            Group {
+                if authViewModel.isAuthenticated {
+                    MainTabView(authViewModel: authViewModel)
+                } else {
+                    WelcomeView(viewModel: authViewModel)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(.dark)
         .task {
             await authViewModel.restoreSession()
