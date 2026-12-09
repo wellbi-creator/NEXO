@@ -90,6 +90,15 @@ private struct NEXOMessageInsert: Encodable, Sendable {
     }
 }
 
+private struct NEXORespondContactRequestParameters: Encodable, Sendable {
+    let requestID: String
+    let accept: Bool
+    enum CodingKeys: String, CodingKey {
+        case requestID = "p_request_id"
+        case accept = "p_accept"
+    }
+}
+
 private struct NEXOReadMarkerUpdate: Encodable, Sendable {
     let lastReadAt: Date
     enum CodingKeys: String, CodingKey { case lastReadAt = "last_read_at" }
@@ -120,7 +129,7 @@ final class NEXOMessagingService {
     func respondToContactRequest(id: UUID, accept: Bool) async throws {
         let _: UUID = try await supabase.rpc(
             "respond_contact_request",
-            params: ["p_request_id": id.uuidString, "p_accept": accept]
+            params: NEXORespondContactRequestParameters(requestID: id.uuidString, accept: accept)
         ).execute().value
     }
 
