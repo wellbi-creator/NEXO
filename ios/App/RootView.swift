@@ -6,7 +6,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if authViewModel.isAuthenticated {
-                ProfileHomeView(authViewModel: authViewModel)
+                MainTabView(authViewModel: authViewModel)
             } else {
                 WelcomeView(viewModel: authViewModel)
             }
