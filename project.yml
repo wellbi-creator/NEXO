@@ -1,0 +1,43 @@
+name: NEXO
+options:
+  bundleIdPrefix: app.nexo
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
+    INFOPLIST_KEY_CFBundleDisplayName: NEXO
+    PRODUCT_BUNDLE_IDENTIFIER: app.nexo.ios
+    CODE_SIGN_STYLE: Automatic
+targets:
+  NEXO:
+    type: application
+    platform: iOS
+    sources:
+      - path: ios/App
+      - path: ios/Core
+      - path: ios/DesignSystem
+      - path: ios/Features
+      - path: ios/Resources
+    settings:
+      base:
+        PRODUCT_NAME: NEXO
+        SWIFT_STRICT_CONCURRENCY: complete
+    scheme:
+      testTargets:
+        - NEXOTests
+  NEXOTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ios/Tests
+    dependencies:
+      - target: NEXO
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.nexo.ios.tests
