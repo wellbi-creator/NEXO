@@ -4,33 +4,21 @@ struct RootView: View {
     @StateObject private var authViewModel = AuthViewModel()
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                Color.nexoObsidian
-                    .ignoresSafeArea(.all)
+        ZStack {
+            Color.nexoObsidian
+                .ignoresSafeArea()
 
-                Group {
-                    if authViewModel.isAuthenticated {
-                        MainTabView(authViewModel: authViewModel)
-                    } else {
-                        WelcomeView(viewModel: authViewModel)
-                    }
+            Group {
+                if authViewModel.isAuthenticated {
+                    MainTabView(authViewModel: authViewModel)
+                } else {
+                    WelcomeView(viewModel: authViewModel)
                 }
-                .frame(
-                    width: geometry.size.width,
-                    height: geometry.size.height,
-                    alignment: .center
-                )
             }
-            .frame(
-                width: geometry.size.width,
-                height: geometry.size.height,
-                alignment: .center
-            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .ignoresSafeArea(.all)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.nexoObsidian.ignoresSafeArea(.all))
+        .background(Color.nexoObsidian.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .task {
             await authViewModel.restoreSession()
