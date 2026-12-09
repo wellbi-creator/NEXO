@@ -1,7 +1,7 @@
 import Combine
 import Foundation
-import GoogleSignIn
-import Supabase
+@preconcurrency import GoogleSignIn
+@preconcurrency import Supabase
 import UIKit
 
 @MainActor
