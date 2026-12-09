@@ -1,23 +1,47 @@
+import Combine
 import SwiftUI
+
+private struct NEXOChatDestination: Identifiable {
+    let id: UUID
+    let title: String
+}
+
+@MainActor
+final class NEXOChatsHomeViewModel: ObservableObject {
+    @Published private(set) var conversations: [NEXOConversationSummary] = []
+    @Published private(set) var isLoading = false
+    @Published var errorMessage: String?
+
+    private let service = NEXOMessagingService()
+
+    func load() async {
+        guard !isLoading else { return }
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            conversations = try await service.loadConversations()
+        } catch {
+            errorMessage = "Не удалось загрузить чаты. Проверь подключение."
+        }
+    }
+}
 
 struct MainTabView: View {
     @ObservedObject var authViewModel: AuthViewModel
+    @State private var selectedChat: NEXOChatDestination?
 
     var body: some View {
         TabView {
-            ChatsHomeView()
+            ChatsHomeView(onOpenConversation: openChat)
                 .tabItem {
                     Label("Чаты", systemImage: "bubble.left.and.bubble.right.fill")
                 }
 
-            NEXOPlaceholderTab(
-                title: "Контакты",
-                subtitle: "Здесь появятся твои контакты и запросы на добавление.",
-                symbol: "person.2"
-            )
-            .tabItem {
-                Label("Контакты", systemImage: "person.2")
-            }
+            ContactsHomeView(onOpenConversation: openChat)
+                .tabItem {
+                    Label("Контакты", systemImage: "person.2")
+                }
 
             NEXOPlaceholderTab(
                 title: "Звонки",
@@ -45,6 +69,15 @@ struct MainTabView: View {
         .tint(.nexoPurple)
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
+        .sheet(item: $selectedChat) { chat in
+            NEXOChatRoomView(conversationID: chat.id, title: chat.title)
+                .presentationDragIndicator(.visible)
+                .preferredColorScheme(.dark)
+        }
+    }
+
+    private func openChat(id: UUID, title: String) {
+        selectedChat = NEXOChatDestination(id: id, title: title)
     }
 }
 
@@ -83,6 +116,9 @@ private struct NEXOPlaceholderTab: View {
 }
 
 struct ChatsHomeView: View {
+    let onOpenConversation: (UUID, String) -> Void
+
+    @StateObject private var viewModel = NEXOChatsHomeViewModel()
     @State private var isNewChatPresented = false
 
     var body: some View {
@@ -121,90 +157,117 @@ struct ChatsHomeView: View {
                     .padding(.horizontal, 22)
                     .padding(.top, 14)
 
-                    HStack(spacing: 11) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.48))
-                        Text("Поиск по чатам")
-                            .font(.system(size: 15))
-                            .foregroundStyle(.white.opacity(0.42))
+                    if viewModel.isLoading && viewModel.conversations.isEmpty {
                         Spacer()
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(height: 50)
-                    .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 17, style: .continuous)
-                            .stroke(.white.opacity(0.08), lineWidth: 1)
-                    }
-                    .padding(.horizontal, 22)
-                    .padding(.top, 24)
-
-                    Spacer(minLength: 30)
-
-                    VStack(spacing: 18) {
-                        ZStack {
-                            Circle()
-                                .fill(.white.opacity(0.035))
-                                .frame(width: 142, height: 142)
-                            Circle()
-                                .stroke(
+                        ProgressView().tint(.white)
+                        Spacer()
+                    } else if viewModel.conversations.isEmpty {
+                        Spacer(minLength: 30)
+                        VStack(spacing: 18) {
+                            ZStack {
+                                Circle().fill(.white.opacity(0.035)).frame(width: 142, height: 142)
+                                Circle().stroke(
                                     LinearGradient(
                                         colors: [.white.opacity(0.24), .white.opacity(0.035)],
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
                                     ),
                                     lineWidth: 1
-                                )
-                                .frame(width: 142, height: 142)
-                            Image(systemName: "bubble.left.and.bubble.right")
-                                .font(.system(size: 49, weight: .ultraLight))
-                                .foregroundStyle(
-                                    LinearGradient(
-                                        colors: [.white, Color.nexoSilver.opacity(0.55)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
+                                ).frame(width: 142, height: 142)
+                                Image(systemName: "bubble.left.and.bubble.right")
+                                    .font(.system(size: 49, weight: .ultraLight))
+                                    .foregroundStyle(
+                                        LinearGradient(
+                                            colors: [.white, Color.nexoSilver.opacity(0.55)],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
                                     )
-                                )
+                            }
+                            VStack(spacing: 8) {
+                                Text("Здесь пока тихо")
+                                    .font(.system(size: 21, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                Text("Добавь контакт и начни личный разговор. Чаты появятся здесь.")
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(.white.opacity(0.53))
+                                    .multilineTextAlignment(.center)
+                                    .lineSpacing(4)
+                                    .frame(maxWidth: 285)
+                            }
+                            Button {
+                                isNewChatPresented = true
+                            } label: {
+                                Label("Начать общение", systemImage: "plus")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(.black)
+                                    .padding(.horizontal, 22)
+                                    .frame(height: 50)
+                                    .background(
+                                        LinearGradient(
+                                            colors: [Color.nexoPlatinum, Color.nexoSilver],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        ),
+                                        in: Capsule()
+                                    )
+                            }
+                            .padding(.top, 5)
                         }
-
-                        VStack(spacing: 8) {
-                            Text("Здесь пока тихо")
-                                .font(.system(size: 21, weight: .semibold))
-                                .foregroundStyle(.white)
-
-                            Text("Начни разговор — твои личные и групповые чаты появятся здесь.")
-                                .font(.system(size: 14))
-                                .foregroundStyle(.white.opacity(0.53))
-                                .multilineTextAlignment(.center)
-                                .lineSpacing(4)
-                                .frame(maxWidth: 285)
+                        Spacer(minLength: 50)
+                    } else {
+                        ScrollView {
+                            LazyVStack(spacing: 9) {
+                                ForEach(viewModel.conversations) { conversation in
+                                    Button {
+                                        onOpenConversation(conversation.id, conversation.title)
+                                    } label: {
+                                        HStack(spacing: 13) {
+                                            Image(systemName: "person.crop.circle.fill")
+                                                .font(.system(size: 35, weight: .light))
+                                                .foregroundStyle(.white.opacity(0.82))
+                                                .frame(width: 52, height: 52)
+                                                .background(.white.opacity(0.07), in: Circle())
+                                            VStack(alignment: .leading, spacing: 5) {
+                                                HStack {
+                                                    Text(conversation.title)
+                                                        .font(.system(size: 15, weight: .semibold))
+                                                        .foregroundStyle(.white)
+                                                    Spacer()
+                                                    Text(conversation.updatedAt, style: .time)
+                                                        .font(.system(size: 10))
+                                                        .foregroundStyle(.white.opacity(0.38))
+                                                }
+                                                Text(conversation.lastMessage ?? "Начни разговор")
+                                                    .font(.system(size: 13))
+                                                    .foregroundStyle(.white.opacity(0.5))
+                                                    .lineLimit(1)
+                                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                            }
+                                        }
+                                        .padding(13)
+                                        .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 19))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.horizontal, 18)
+                            .padding(.top, 24)
                         }
-
-                        Button {
-                            isNewChatPresented = true
-                        } label: {
-                            Label("Начать общение", systemImage: "plus")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.black)
-                                .padding(.horizontal, 22)
-                                .frame(height: 50)
-                                .background(
-                                    LinearGradient(
-                                        colors: [Color.nexoPlatinum, Color.nexoSilver],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    in: Capsule()
-                                )
-                        }
-                        .padding(.top, 5)
+                        .refreshable { await viewModel.load() }
                     }
 
-                    Spacer(minLength: 50)
+                    if let error = viewModel.errorMessage {
+                        Text(error)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.red.opacity(0.9))
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 8)
+                    }
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .task { await viewModel.load() }
             .sheet(isPresented: $isNewChatPresented) {
                 NewChatIntroSheet()
                     .presentationDetents([.medium])
@@ -231,21 +294,19 @@ private struct NewChatIntroSheet: View {
                     .font(.system(size: 23, weight: .semibold))
                     .foregroundStyle(.white)
 
-                Text("Следующим этапом подключим поиск пользователей и создание личных и групповых диалогов.")
+                Text("Открой вкладку «Контакты», найди пользователя по username и отправь запрос. После подтверждения можно начать переписку.")
                     .font(.system(size: 14))
                     .foregroundStyle(.white.opacity(0.6))
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 28)
 
-                Button("Понятно") {
-                    dismiss()
-                }
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.black)
-                .padding(.horizontal, 30)
-                .frame(height: 46)
-                .background(Color.nexoPlatinum, in: Capsule())
-                .padding(.top, 8)
+                Button("Понятно") { dismiss() }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 30)
+                    .frame(height: 46)
+                    .background(Color.nexoPlatinum, in: Capsule())
+                    .padding(.top, 8)
             }
         }
     }
