@@ -26,10 +26,20 @@ targets:
     platform: iOS
     sources:
       - path: ios/App
+        excludes:
+          - "**/README.md"
       - path: ios/Core
+        excludes:
+          - "**/README.md"
       - path: ios/DesignSystem
+        excludes:
+          - "**/README.md"
       - path: ios/Features
+        excludes:
+          - "**/README.md"
       - path: ios/Resources
+        excludes:
+          - "**/README.md"
     dependencies:
       - package: GoogleSignIn-iOS
         product: GoogleSignIn
