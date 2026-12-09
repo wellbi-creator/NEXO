@@ -4,23 +4,23 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, chore/bootstrap-foundation]
+    branches: [main, chore/bootstrap-foundation, 'feat/**']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build iOS Simulator
+  build-unsigned-ipa:
+    name: Build unsigned iOS IPA
     runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Select Xcode
-        run: |
-          xcodebuild -version
+        run: xcodebuild -version
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -28,12 +28,55 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build for iOS Simulator
+      - name: Resolve Swift packages
         run: |
           xcodebuild \
             -project NEXO.xcodeproj \
             -scheme NEXO \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
+            -resolvePackageDependencies
+
+      - name: Archive for physical iOS devices (unsigned)
+        run: |
+          xcodebuild \
+            -project NEXO.xcodeproj \
+            -scheme NEXO \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/NEXO.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+
+      - name: Package unsigned IPA for LCSIGN
+        run: |
+          set -euo pipefail
+
+          APP_PATH="$RUNNER_TEMP/NEXO.xcarchive/Products/Applications/NEXO.app"
+          PACKAGE_DIR="$RUNNER_TEMP/ipa-package"
+
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/Info.plist"
+
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")
+          if [ "$BUNDLE_ID" != "app.nexo.ios" ]; then
+            echo "Unexpected bundle identifier: $BUNDLE_ID"
+            exit 1
+          fi
+
+          mkdir -p "$PACKAGE_DIR/Payload"
+          ditto "$APP_PATH" "$PACKAGE_DIR/Payload/NEXO.app"
+          cd "$PACKAGE_DIR"
+          /usr/bin/zip -qry "$GITHUB_WORKSPACE/NEXO-unsigned.ipa" Payload
+
+          test -s "$GITHUB_WORKSPACE/NEXO-unsigned.ipa"
+          echo "Created unsigned IPA for bundle: $BUNDLE_ID"
+          ls -lh "$GITHUB_WORKSPACE/NEXO-unsigned.ipa"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXO-unsigned-IPA
+          path: NEXO-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
