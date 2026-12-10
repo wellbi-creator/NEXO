@@ -163,12 +163,12 @@ final class NEXOWebRTCCallSession: NSObject {
 
     private func setLocalDescription(_ description: RTCSessionDescription) async throws {
         guard let peerConnection else { throw NEXOWebRTCCallError.sessionNotStarted }
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             peerConnection.setLocalDescription(description) { error in
                 if let error {
                     continuation.resume(throwing: error)
                 } else {
-                    continuation.resume()
+                    continuation.resume(returning: ())
                 }
             }
         }
@@ -176,12 +176,12 @@ final class NEXOWebRTCCallSession: NSObject {
 
     private func setRemoteDescription(_ description: RTCSessionDescription) async throws {
         guard let peerConnection else { throw NEXOWebRTCCallError.sessionNotStarted }
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             peerConnection.setRemoteDescription(description) { error in
                 if let error {
                     continuation.resume(throwing: error)
                 } else {
-                    continuation.resume()
+                    continuation.resume(returning: ())
                 }
             }
         }
@@ -195,19 +195,19 @@ final class NEXOWebRTCCallSession: NSObject {
 
     private func addRemoteCandidate(_ candidate: RTCIceCandidate) async throws {
         guard let peerConnection else { throw NEXOWebRTCCallError.sessionNotStarted }
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             peerConnection.add(candidate) { error in
                 if let error {
                     continuation.resume(throwing: error)
                 } else {
-                    continuation.resume()
+                    continuation.resume(returning: ())
                 }
             }
         }
     }
 }
 
-extension NEXOWebRTCCallSession: @preconcurrency RTCPeerConnectionDelegate {
+extension NEXOWebRTCCallSession: RTCPeerConnectionDelegate {
     nonisolated func peerConnection(_ peerConnection: RTCPeerConnection, didChange stateChanged: RTCSignalingState) {}
 
     nonisolated func peerConnection(_ peerConnection: RTCPeerConnection, didAdd stream: RTCMediaStream) {}
