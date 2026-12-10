@@ -63,11 +63,19 @@ struct NEXOMessage: Decodable, Sendable, Identifiable {
     let senderID: UUID
     let content: String
     let createdAt: Date
+    let attachmentPath: String?
+    let attachmentMimeType: String?
+    let attachmentFileName: String?
+    let attachmentSizeBytes: Int64?
     enum CodingKeys: String, CodingKey {
         case id, content
         case conversationID = "conversation_id"
         case senderID = "sender_id"
         case createdAt = "created_at"
+        case attachmentPath = "attachment_path"
+        case attachmentMimeType = "attachment_mime_type"
+        case attachmentFileName = "attachment_file_name"
+        case attachmentSizeBytes = "attachment_size_bytes"
     }
 }
 
@@ -97,10 +105,18 @@ private struct NEXOMessageInsert: Encodable, Sendable {
     let conversationID: UUID
     let senderID: UUID
     let content: String
+    let attachmentPath: String?
+    let attachmentMimeType: String?
+    let attachmentFileName: String?
+    let attachmentSizeBytes: Int64?
     enum CodingKeys: String, CodingKey {
         case conversationID = "conversation_id"
         case senderID = "sender_id"
         case content
+        case attachmentPath = "attachment_path"
+        case attachmentMimeType = "attachment_mime_type"
+        case attachmentFileName = "attachment_file_name"
+        case attachmentSizeBytes = "attachment_size_bytes"
     }
 }
 
@@ -285,8 +301,57 @@ final class NEXOMessagingService {
         guard !clean.isEmpty, clean.count <= 4000 else { return }
         let user = try await supabase.auth.session.user
         try await supabase.from("messages").insert(
-            NEXOMessageInsert(conversationID: conversationID, senderID: user.id, content: clean)
+            NEXOMessageInsert(
+                conversationID: conversationID,
+                senderID: user.id,
+                content: clean,
+                attachmentPath: nil,
+                attachmentMimeType: nil,
+                attachmentFileName: nil,
+                attachmentSizeBytes: nil
+            )
         ).execute()
+    }
+
+    func sendAttachment(
+        data: Data,
+        fileName: String,
+        mimeType: String,
+        conversationID: UUID
+    ) async throws {
+        guard !data.isEmpty, data.count <= 25 * 1024 * 1024 else {
+            throw NEXOAttachmentError.fileTooLarge
+        }
+        let user = try await supabase.auth.session.user
+        let safeName = URL(fileURLWithPath: fileName).lastPathComponent
+            .replacingOccurrences(of: "/", with: "_")
+        let ext = URL(fileURLWithPath: safeName).pathExtension
+        let objectName = ext.isEmpty ? UUID().uuidString : "\(UUID().uuidString).\(ext)"
+        let path = "\(conversationID.uuidString)/\(user.id.uuidString)/\(objectName)"
+
+        try await supabase.storage
+            .from("conversation-media")
+            .upload(
+                path: path,
+                file: data,
+                options: FileOptions(contentType: mimeType)
+            )
+
+        try await supabase.from("messages").insert(
+            NEXOMessageInsert(
+                conversationID: conversationID,
+                senderID: user.id,
+                content: safeName,
+                attachmentPath: path,
+                attachmentMimeType: mimeType,
+                attachmentFileName: safeName,
+                attachmentSizeBytes: Int64(data.count)
+            )
+        ).execute()
+    }
+
+    func downloadAttachment(path: String) async throws -> Data {
+        try await supabase.storage.from("conversation-media").download(path: path)
     }
 
     func markConversationRead(_ conversationID: UUID) async throws {
@@ -295,5 +360,17 @@ final class NEXOMessagingService {
             .update(NEXOReadMarkerUpdate(lastReadAt: Date()))
             .eq("conversation_id", value: conversationID)
             .eq("user_id", value: user.id).execute()
+    }
+}
+
+
+enum NEXOAttachmentError: LocalizedError {
+    case fileTooLarge
+
+    var errorDescription: String? {
+        switch self {
+        case .fileTooLarge:
+            return "Файл пустой или превышает лимит 25 МБ."
+        }
     }
 }
