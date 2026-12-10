@@ -37,10 +37,11 @@ struct NEXOIncomingContactRequest: Sendable, Identifiable {
 struct NEXOConversationRecord: Decodable, Sendable, Identifiable {
     let id: UUID
     let type: String
+    let kind: String
     let createdAt: Date
     let updatedAt: Date
     enum CodingKeys: String, CodingKey {
-        case id, type
+        case id, type, kind
         case createdAt = "created_at"
         case updatedAt = "updated_at"
     }
@@ -85,6 +86,7 @@ struct NEXOConversationSummary: Identifiable, Sendable {
     let username: String?
     let lastMessage: String?
     let updatedAt: Date
+    let isPersonalStorage: Bool
 }
 
 struct NEXOTypingRecord: Decodable, Sendable, Identifiable {
@@ -217,6 +219,7 @@ final class NEXOMessagingService {
     }
 
     func loadConversations() async throws -> [NEXOConversationSummary] {
+        let _: UUID = try await supabase.rpc("ensure_personal_storage_conversation").execute().value
         let user = try await supabase.auth.session.user
         let own: [NEXOConversationMemberRecord] = try await supabase
             .from("conversation_members").select()
@@ -237,7 +240,8 @@ final class NEXOMessagingService {
             .from("messages").select().in("conversation_id", values: ids)
             .order("created_at", ascending: false).limit(100).execute().value
 
-        return conversations.map { conversation in
+        let summaries = conversations.map { conversation in
+            let isPersonalStorage = conversation.kind == "personal_storage"
             let peerID = members.first {
                 $0.conversationID == conversation.id && $0.userID != user.id
             }?.userID
@@ -245,11 +249,15 @@ final class NEXOMessagingService {
             let message = recent.first { $0.conversationID == conversation.id }
             return NEXOConversationSummary(
                 id: conversation.id,
-                title: profile?.displayName ?? "NEXO",
-                username: profile?.username,
+                title: isPersonalStorage ? "Хранилище NEXO" : (profile?.displayName ?? "NEXO"),
+                username: isPersonalStorage ? nil : profile?.username,
                 lastMessage: message?.content,
-                updatedAt: message?.createdAt ?? conversation.updatedAt
+                updatedAt: message?.createdAt ?? conversation.updatedAt,
+                isPersonalStorage: isPersonalStorage
             )
+        }
+        return summaries.sorted {
+            $0.isPersonalStorage && !$1.isPersonalStorage
         }
     }
 
