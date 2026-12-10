@@ -436,10 +436,10 @@ final class NEXOMessagingService {
             .from("conversation_members").select()
             .eq("conversation_id", value: conversationID)
             .execute().value
-        return members
-            .filter { $0.userID != userID }
-            .compactMap(\.lastReadAt)
-            .max()
+        let otherMembers = members.filter { $0.userID != userID }
+        guard !otherMembers.isEmpty,
+              otherMembers.allSatisfy({ $0.lastReadAt != nil }) else { return nil }
+        return otherMembers.compactMap(\.lastReadAt).min()
     }
 
     func loadPeerTyping(conversationID: UUID) async throws -> Bool {
