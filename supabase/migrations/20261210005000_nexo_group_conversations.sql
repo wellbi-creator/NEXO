@@ -156,7 +156,7 @@ begin
   insert into public.conversation_members(conversation_id, user_id, member_role)
   select p_conversation_id, member_id, 'member'
   from (
-    select distinct unnest(coalesce(p_member_ids, array[]::uuid[])) as members(member_id)
+    select distinct member_id from unnest(coalesce(p_member_ids, array[]::uuid[])) as members(member_id)
   ) selected_members
   where member_id <> v_user_id
   on conflict (conversation_id, user_id) do nothing;
