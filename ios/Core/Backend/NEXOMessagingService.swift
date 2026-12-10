@@ -38,10 +38,12 @@ struct NEXOConversationRecord: Decodable, Sendable, Identifiable {
     let id: UUID
     let type: String
     let kind: String
+    let groupName: String?
     let createdAt: Date
     let updatedAt: Date
     enum CodingKeys: String, CodingKey {
         case id, type, kind
+        case groupName = "group_name"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
     }
@@ -51,10 +53,14 @@ struct NEXOConversationMemberRecord: Decodable, Sendable {
     let conversationID: UUID
     let userID: UUID
     let lastReadAt: Date?
+    let memberRole: String
+    let joinedAt: Date
     enum CodingKeys: String, CodingKey {
         case conversationID = "conversation_id"
         case userID = "user_id"
         case lastReadAt = "last_read_at"
+        case memberRole = "member_role"
+        case joinedAt = "joined_at"
     }
 }
 
@@ -87,6 +93,24 @@ struct NEXOConversationSummary: Identifiable, Sendable {
     let lastMessage: String?
     let updatedAt: Date
     let isPersonalStorage: Bool
+    let isGroup: Bool
+    let memberCount: Int
+}
+
+struct NEXOGroupMember: Decodable, Identifiable, Sendable {
+    let userID: UUID
+    let displayName: String
+    let username: String?
+    let role: String
+    let joinedAt: Date
+    var id: UUID { userID }
+    enum CodingKeys: String, CodingKey {
+        case userID = "user_id"
+        case displayName = "display_name"
+        case username
+        case role = "member_role"
+        case joinedAt = "joined_at"
+    }
 }
 
 struct NEXOTypingRecord: Decodable, Sendable, Identifiable {
@@ -149,6 +173,55 @@ private struct NEXOReadMarkerUpdate: Encodable, Sendable {
     enum CodingKeys: String, CodingKey { case lastReadAt = "last_read_at" }
 }
 
+private struct NEXOCreateGroupParameters: Encodable, Sendable {
+    let name: String
+    let memberIDs: [UUID]
+    enum CodingKeys: String, CodingKey {
+        case name = "p_name"
+        case memberIDs = "p_member_ids"
+    }
+}
+
+private struct NEXOGroupInfoParameters: Encodable, Sendable {
+    let conversationID: UUID
+    let name: String
+    let avatarPath: String?
+    enum CodingKeys: String, CodingKey {
+        case conversationID = "p_conversation_id"
+        case name = "p_name"
+        case avatarPath = "p_avatar_path"
+    }
+}
+
+private struct NEXOGroupMembersParameters: Encodable, Sendable {
+    let conversationID: UUID
+    let memberIDs: [UUID]
+    enum CodingKeys: String, CodingKey {
+        case conversationID = "p_conversation_id"
+        case memberIDs = "p_member_ids"
+    }
+}
+
+private struct NEXOGroupMemberActionParameters: Encodable, Sendable {
+    let conversationID: UUID
+    let memberID: UUID
+    enum CodingKeys: String, CodingKey {
+        case conversationID = "p_conversation_id"
+        case memberID = "p_member_id"
+    }
+}
+
+private struct NEXOGroupRoleParameters: Encodable, Sendable {
+    let conversationID: UUID
+    let memberID: UUID
+    let role: String
+    enum CodingKeys: String, CodingKey {
+        case conversationID = "p_conversation_id"
+        case memberID = "p_member_id"
+        case role = "p_role"
+    }
+}
+
 @MainActor
 final class NEXOMessagingService {
     private let supabase = NEXOSupabase.client
@@ -182,6 +255,94 @@ final class NEXOMessagingService {
         try await supabase.rpc(
             "create_direct_conversation",
             params: ["p_other_user_id": userID.uuidString]
+        ).execute().value
+    }
+
+    func createGroup(name: String, memberIDs: [UUID]) async throws -> UUID {
+        try await supabase.rpc(
+            "create_group",
+            params: NEXOCreateGroupParameters(
+                name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                memberIDs: Array(Set(memberIDs))
+            )
+        ).execute().value
+    }
+
+    func uploadGroupAvatar(data: Data, mimeType: String, conversationID: UUID) async throws -> String {
+        guard !data.isEmpty, data.count <= 5 * 1024 * 1024 else {
+            throw NEXOAttachmentError.fileTooLarge
+        }
+        let user = try await supabase.auth.session.user
+        let ext: String
+        switch mimeType.lowercased() {
+        case "image/jpeg": ext = "jpg"
+        case "image/png": ext = "png"
+        case "image/webp": ext = "webp"
+        case "image/heic": ext = "heic"
+        default: throw NEXOAttachmentError.unsupportedImage
+        }
+        let path = "\(conversationID.uuidString.lowercased())/\(user.id.uuidString.lowercased())/group-avatar-\(UUID().uuidString.lowercased()).\(ext)"
+        try await supabase.storage.from("conversation-media").upload(
+            path: path,
+            file: data,
+            options: FileOptions(contentType: mimeType)
+        )
+        return path
+    }
+
+    func updateGroupInfo(conversationID: UUID, name: String, avatarPath: String?) async throws {
+        try await supabase.rpc(
+            "update_group_info",
+            params: NEXOGroupInfoParameters(
+                conversationID: conversationID,
+                name: name,
+                avatarPath: avatarPath
+            )
+        ).execute()
+    }
+
+    func addGroupMembers(conversationID: UUID, memberIDs: [UUID]) async throws {
+        let _: Int = try await supabase.rpc(
+            "add_group_members",
+            params: NEXOGroupMembersParameters(
+                conversationID: conversationID,
+                memberIDs: Array(Set(memberIDs))
+            )
+        ).execute().value
+    }
+
+    func setGroupMemberRole(conversationID: UUID, memberID: UUID, role: String) async throws {
+        try await supabase.rpc(
+            "set_group_member_role",
+            params: NEXOGroupRoleParameters(
+                conversationID: conversationID,
+                memberID: memberID,
+                role: role
+            )
+        ).execute()
+    }
+
+    func removeGroupMember(conversationID: UUID, memberID: UUID) async throws {
+        try await supabase.rpc(
+            "remove_group_member",
+            params: NEXOGroupMemberActionParameters(
+                conversationID: conversationID,
+                memberID: memberID
+            )
+        ).execute()
+    }
+
+    func leaveGroup(conversationID: UUID) async throws {
+        try await supabase.rpc(
+            "leave_group",
+            params: ["p_conversation_id": conversationID.uuidString]
+        ).execute()
+    }
+
+    func loadGroupMembers(conversationID: UUID) async throws -> [NEXOGroupMember] {
+        try await supabase.rpc(
+            "get_group_members",
+            params: ["p_conversation_id": conversationID.uuidString]
         ).execute().value
     }
 
@@ -242,6 +403,7 @@ final class NEXOMessagingService {
 
         let summaries = conversations.map { conversation in
             let isPersonalStorage = conversation.kind == "personal_storage"
+            let isGroup = conversation.type == "group" && !isPersonalStorage
             let peerID = members.first {
                 $0.conversationID == conversation.id && $0.userID != user.id
             }?.userID
@@ -249,11 +411,13 @@ final class NEXOMessagingService {
             let message = recent.first { $0.conversationID == conversation.id }
             return NEXOConversationSummary(
                 id: conversation.id,
-                title: isPersonalStorage ? "Хранилище NEXO" : (profile?.displayName ?? "NEXO"),
-                username: isPersonalStorage ? nil : profile?.username,
+                title: isPersonalStorage ? "Хранилище NEXO" : (isGroup ? (conversation.groupName ?? "Группа") : (profile?.displayName ?? "NEXO")),
+                username: isPersonalStorage || isGroup ? nil : profile?.username,
                 lastMessage: message?.content,
                 updatedAt: message?.createdAt ?? conversation.updatedAt,
-                isPersonalStorage: isPersonalStorage
+                isPersonalStorage: isPersonalStorage,
+                isGroup: isGroup,
+                memberCount: members.filter { $0.conversationID == conversation.id }.count
             )
         }
         return summaries.sorted {
@@ -273,10 +437,10 @@ final class NEXOMessagingService {
             .from("conversation_members").select()
             .eq("conversation_id", value: conversationID)
             .execute().value
-        return members
-            .filter { $0.userID != userID }
-            .compactMap(\.lastReadAt)
-            .max()
+        let otherMembers = members.filter { $0.userID != userID }
+        guard !otherMembers.isEmpty,
+              otherMembers.allSatisfy({ $0.lastReadAt != nil }) else { return nil }
+        return otherMembers.compactMap(\.lastReadAt).min()
     }
 
     func loadPeerTyping(conversationID: UUID) async throws -> Bool {
@@ -375,11 +539,14 @@ final class NEXOMessagingService {
 
 enum NEXOAttachmentError: LocalizedError {
     case fileTooLarge
+    case unsupportedImage
 
     var errorDescription: String? {
         switch self {
         case .fileTooLarge:
-            return "Файл пустой или превышает лимит 25 МБ."
+            return "Файл пустой или превышает допустимый размер."
+        case .unsupportedImage:
+            return "Для аватара выбери JPEG, PNG, WebP или HEIC."
         }
     }
 }

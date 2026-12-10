@@ -4,6 +4,7 @@ import SwiftUI
 private struct NEXOChatDestination: Identifiable {
     let id: UUID
     let title: String
+    let isGroup: Bool
 }
 
 @MainActor
@@ -33,7 +34,7 @@ struct MainTabView: View {
 
     var body: some View {
         TabView {
-            ChatsHomeView(onOpenConversation: openChat)
+            ChatsHomeView(onOpenConversation: openChat, onOpenGroup: openGroup)
                 .tabItem {
                     Label("Чаты", systemImage: "bubble.left.and.bubble.right.fill")
                 }
@@ -70,14 +71,18 @@ struct MainTabView: View {
         .toolbarBackground(.ultraThinMaterial, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
         .sheet(item: $selectedChat) { chat in
-            NEXOChatRoomView(conversationID: chat.id, title: chat.title)
+            NEXOChatRoomView(conversationID: chat.id, title: chat.title, isGroup: chat.isGroup)
                 .presentationDragIndicator(.visible)
                 .preferredColorScheme(.dark)
         }
     }
 
     private func openChat(id: UUID, title: String) {
-        selectedChat = NEXOChatDestination(id: id, title: title)
+        selectedChat = NEXOChatDestination(id: id, title: title, isGroup: false)
+    }
+
+    private func openGroup(id: UUID, title: String) {
+        selectedChat = NEXOChatDestination(id: id, title: title, isGroup: true)
     }
 }
 
@@ -117,9 +122,11 @@ private struct NEXOPlaceholderTab: View {
 
 struct ChatsHomeView: View {
     let onOpenConversation: (UUID, String) -> Void
+    let onOpenGroup: (UUID, String) -> Void
 
     @StateObject private var viewModel = NEXOChatsHomeViewModel()
     @State private var isNewChatPresented = false
+    @State private var isNewGroupPresented = false
 
     var body: some View {
         NavigationStack {
@@ -140,8 +147,17 @@ struct ChatsHomeView: View {
 
                         Spacer()
 
-                        Button {
-                            isNewChatPresented = true
+                        Menu {
+                            Button {
+                                isNewChatPresented = true
+                            } label: {
+                                Label("Личный чат", systemImage: "person.crop.circle.badge.plus")
+                            }
+                            Button {
+                                isNewGroupPresented = true
+                            } label: {
+                                Label("Новая группа", systemImage: "person.3.fill")
+                            }
                         } label: {
                             Image(systemName: "square.and.pencil")
                                 .font(.system(size: 17, weight: .semibold))
@@ -152,7 +168,7 @@ struct ChatsHomeView: View {
                                     Circle().stroke(.white.opacity(0.15), lineWidth: 1)
                                 }
                         }
-                        .accessibilityLabel("Новый чат")
+                        .accessibilityLabel("Создать чат")
                     }
                     .padding(.horizontal, 22)
                     .padding(.top, 14)
@@ -220,17 +236,21 @@ struct ChatsHomeView: View {
                             LazyVStack(spacing: 9) {
                                 ForEach(viewModel.conversations) { conversation in
                                     Button {
-                                        onOpenConversation(conversation.id, conversation.title)
+                                        if conversation.isGroup {
+                                            onOpenGroup(conversation.id, conversation.title)
+                                        } else {
+                                            onOpenConversation(conversation.id, conversation.title)
+                                        }
                                     } label: {
                                         HStack(spacing: 13) {
-                                            Image(systemName: conversation.isPersonalStorage ? "externaldrive.fill" : "person.crop.circle.fill")
-                                                .font(.system(size: conversation.isPersonalStorage ? 22 : 35, weight: .light))
-                                                .foregroundStyle(conversation.isPersonalStorage ? Color.nexoPurple : .white.opacity(0.82))
+                                            Image(systemName: conversation.isPersonalStorage ? "externaldrive.fill" : (conversation.isGroup ? "person.3.fill" : "person.crop.circle.fill"))
+                                                .font(.system(size: conversation.isPersonalStorage || conversation.isGroup ? 22 : 35, weight: .light))
+                                                .foregroundStyle(conversation.isPersonalStorage || conversation.isGroup ? Color.nexoPurple : .white.opacity(0.82))
                                                 .frame(width: 52, height: 52)
-                                                .background(conversation.isPersonalStorage ? Color.nexoPurple.opacity(0.14) : .white.opacity(0.07), in: Circle())
+                                                .background(conversation.isPersonalStorage || conversation.isGroup ? Color.nexoPurple.opacity(0.14) : .white.opacity(0.07), in: Circle())
                                                 .overlay {
                                                     Circle().stroke(
-                                                        conversation.isPersonalStorage ? Color.nexoPurple.opacity(0.35) : .white.opacity(0.08),
+                                                        conversation.isPersonalStorage || conversation.isGroup ? Color.nexoPurple.opacity(0.35) : .white.opacity(0.08),
                                                         lineWidth: 1
                                                     )
                                                 }
@@ -244,7 +264,7 @@ struct ChatsHomeView: View {
                                                         .font(.system(size: 10))
                                                         .foregroundStyle(.white.opacity(0.38))
                                                 }
-                                                Text(conversation.lastMessage ?? (conversation.isPersonalStorage ? "Личные заметки и файлы" : "Начни разговор"))
+                                                Text(conversation.lastMessage ?? (conversation.isPersonalStorage ? "Личные заметки и файлы" : (conversation.isGroup ? "\(conversation.memberCount) участников" : "Начни разговор")))
                                                     .font(.system(size: 13))
                                                     .foregroundStyle(.white.opacity(0.5))
                                                     .lineLimit(1)
@@ -279,6 +299,14 @@ struct ChatsHomeView: View {
                     .presentationDetents([.medium])
                     .presentationDragIndicator(.visible)
                     .preferredColorScheme(.dark)
+            }
+            .sheet(isPresented: $isNewGroupPresented) {
+                NEXOGroupCreationView { id, title in
+                    Task { await viewModel.load() }
+                    onOpenGroup(id, title)
+                }
+                .presentationDragIndicator(.visible)
+                .preferredColorScheme(.dark)
             }
         }
     }

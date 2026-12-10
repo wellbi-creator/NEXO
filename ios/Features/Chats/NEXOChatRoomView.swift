@@ -13,9 +13,11 @@ final class NEXOChatRoomViewModel: ObservableObject {
     @Published private(set) var isUploadingAttachment = false
     @Published private(set) var peerIsTyping = false
     @Published private(set) var peerReadAt: Date?
+    @Published private(set) var groupMemberNames: [UUID: String] = [:]
     @Published var errorMessage: String?
 
     let conversationID: UUID
+    let isGroup: Bool
     private let service = NEXOMessagingService()
     private let supabase = NEXOSupabase.client
     private var typingDebounceTask: Task<Void, Never>?
@@ -24,20 +26,29 @@ final class NEXOChatRoomViewModel: ObservableObject {
         messages.last(where: { $0.senderID == currentUserID })?.id
     }
 
-    init(conversationID: UUID) {
+    init(conversationID: UUID, isGroup: Bool) {
         self.conversationID = conversationID
+        self.isGroup = isGroup
     }
 
     func load() async {
         do {
             currentUserID = try await service.currentUserID()
             messages = try await service.loadMessages(conversationID: conversationID)
+            if isGroup {
+                let members = try await service.loadGroupMembers(conversationID: conversationID)
+                groupMemberNames = Dictionary(uniqueKeysWithValues: members.map { ($0.id, $0.displayName) })
+            }
             try await service.markConversationRead(conversationID)
             peerReadAt = try await service.loadPeerReadAt(conversationID: conversationID)
             peerIsTyping = try await service.loadPeerTyping(conversationID: conversationID)
         } catch {
             errorMessage = "Не удалось загрузить сообщения. Проверь подключение."
         }
+    }
+
+    func senderName(for userID: UUID) -> String {
+        groupMemberNames[userID] ?? "Участник"
     }
 
     func draftDidChange(_ value: String) {
@@ -185,17 +196,22 @@ final class NEXOChatRoomViewModel: ObservableObject {
 
 struct NEXOChatRoomView: View {
     let title: String
+    let isGroup: Bool
 
     @Environment(\.dismiss) private var dismiss
+    @State private var displayedTitle: String
+    @State private var isGroupInfoPresented = false
     @StateObject private var viewModel: NEXOChatRoomViewModel
     @StateObject private var voiceRecorder = NEXOVoiceRecorder()
     @State private var draft = ""
     @State private var photoPickerItem: PhotosPickerItem?
     @State private var isFileImporterPresented = false
 
-    init(conversationID: UUID, title: String) {
+    init(conversationID: UUID, title: String, isGroup: Bool = false) {
         self.title = title
-        _viewModel = StateObject(wrappedValue: NEXOChatRoomViewModel(conversationID: conversationID))
+        self.isGroup = isGroup
+        _displayedTitle = State(initialValue: title)
+        _viewModel = StateObject(wrappedValue: NEXOChatRoomViewModel(conversationID: conversationID, isGroup: isGroup))
     }
 
     var body: some View {
@@ -215,14 +231,26 @@ struct NEXOChatRoomView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(title)
+                        Text(displayedTitle)
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(.white)
-                        Text(viewModel.peerIsTyping ? "печатает…" : "Личный чат")
+                        Text(viewModel.peerIsTyping ? "печатает…" : (isGroup ? "Групповой чат" : "Личный чат"))
                             .font(.system(size: 11, weight: viewModel.peerIsTyping ? .medium : .regular))
                             .foregroundStyle(viewModel.peerIsTyping ? Color.nexoPurple : .white.opacity(0.45))
                     }
                     Spacer()
+                    if isGroup {
+                        Button {
+                            isGroupInfoPresented = true
+                        } label: {
+                            Image(systemName: "person.3")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 40, height: 40)
+                                .background(.white.opacity(0.08), in: Circle())
+                        }
+                        .accessibilityLabel("Информация о группе")
+                    }
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
@@ -361,6 +389,17 @@ struct NEXOChatRoomView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $isGroupInfoPresented) {
+            NEXOGroupManagementView(
+                conversationID: viewModel.conversationID,
+                initialName: displayedTitle,
+                onNameUpdated: { displayedTitle = $0 },
+                onLeave: { dismiss() }
+            )
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .preferredColorScheme(.dark)
+        }
         .task {
             await viewModel.load()
             await viewModel.observeMessages()
@@ -458,6 +497,12 @@ struct NEXOChatRoomView: View {
         HStack {
             if isMine { Spacer(minLength: 48) }
             VStack(alignment: .trailing, spacing: 5) {
+                if isGroup && !isMine {
+                    Text(viewModel.senderName(for: message.senderID))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.nexoPurple)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 if let path = message.attachmentPath {
                     if (message.attachmentMimeType ?? "").hasPrefix("audio/") {
                         NEXOVoiceMessagePlayer(
