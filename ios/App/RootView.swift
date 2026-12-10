@@ -5,8 +5,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            Color.nexoObsidian
-                .ignoresSafeArea()
+            NEXOAtmosphereBackground()
 
             Group {
                 if authViewModel.isAuthenticated {
