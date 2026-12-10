@@ -79,6 +79,20 @@ struct NEXOConversationSummary: Identifiable, Sendable {
     let updatedAt: Date
 }
 
+struct NEXOTypingRecord: Decodable, Sendable, Identifiable {
+    let conversationID: UUID
+    let userID: UUID
+    let isTyping: Bool
+    let updatedAt: Date
+    var id: UUID { userID }
+    enum CodingKeys: String, CodingKey {
+        case conversationID = "conversation_id"
+        case userID = "user_id"
+        case isTyping = "is_typing"
+        case updatedAt = "updated_at"
+    }
+}
+
 private struct NEXOMessageInsert: Encodable, Sendable {
     let conversationID: UUID
     let senderID: UUID
@@ -87,6 +101,19 @@ private struct NEXOMessageInsert: Encodable, Sendable {
         case conversationID = "conversation_id"
         case senderID = "sender_id"
         case content
+    }
+}
+
+private struct NEXOTypingUpsert: Encodable, Sendable {
+    let conversationID: UUID
+    let userID: UUID
+    let isTyping: Bool
+    let updatedAt: Date
+    enum CodingKeys: String, CodingKey {
+        case conversationID = "conversation_id"
+        case userID = "user_id"
+        case isTyping = "is_typing"
+        case updatedAt = "updated_at"
     }
 }
 
@@ -214,6 +241,43 @@ final class NEXOMessagingService {
         try await supabase.from("messages").select()
             .eq("conversation_id", value: conversationID)
             .order("created_at", ascending: true).limit(200).execute().value
+    }
+
+    func loadPeerReadAt(conversationID: UUID) async throws -> Date? {
+        let userID = try await currentUserID()
+        let members: [NEXOConversationMemberRecord] = try await supabase
+            .from("conversation_members").select()
+            .eq("conversation_id", value: conversationID)
+            .execute().value
+        return members
+            .filter { $0.userID != userID }
+            .compactMap(\.lastReadAt)
+            .max()
+    }
+
+    func loadPeerTyping(conversationID: UUID) async throws -> Bool {
+        let userID = try await currentUserID()
+        let cutoff = Date().addingTimeInterval(-8)
+        let records: [NEXOTypingRecord] = try await supabase
+            .from("conversation_typing").select()
+            .eq("conversation_id", value: conversationID)
+            .eq("is_typing", value: true)
+            .gt("updated_at", value: cutoff)
+            .execute().value
+        return records.contains { $0.userID != userID }
+    }
+
+    func setTyping(_ isTyping: Bool, conversationID: UUID) async throws {
+        let userID = try await currentUserID()
+        try await supabase.from("conversation_typing").upsert(
+            NEXOTypingUpsert(
+                conversationID: conversationID,
+                userID: userID,
+                isTyping: isTyping,
+                updatedAt: Date()
+            ),
+            onConflict: "conversation_id,user_id"
+        ).execute()
     }
 
     func sendMessage(_ content: String, conversationID: UUID) async throws {
