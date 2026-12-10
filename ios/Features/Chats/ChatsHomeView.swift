@@ -53,14 +53,10 @@ struct MainTabView: View {
                 Label("Звонки", systemImage: "phone")
             }
 
-            NEXOPlaceholderTab(
-                title: "Активность",
-                subtitle: "Статусы и события будут доступны с учётом настроек приватности.",
-                symbol: "waveform.path"
-            )
-            .tabItem {
-                Label("Активность", systemImage: "waveform.path")
-            }
+            NEXOActivityHomeView()
+                .tabItem {
+                    Label("Активность", systemImage: "waveform.path")
+                }
 
             ProfileHomeView(authViewModel: authViewModel)
                 .tabItem {
