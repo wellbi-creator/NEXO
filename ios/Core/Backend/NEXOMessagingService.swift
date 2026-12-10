@@ -39,11 +39,13 @@ struct NEXOConversationRecord: Decodable, Sendable, Identifiable {
     let type: String
     let kind: String
     let groupName: String?
+    let groupAvatarPath: String?
     let createdAt: Date
     let updatedAt: Date
     enum CodingKeys: String, CodingKey {
         case id, type, kind
         case groupName = "group_name"
+        case groupAvatarPath = "group_avatar_path"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
     }
@@ -95,6 +97,7 @@ struct NEXOConversationSummary: Identifiable, Sendable {
     let isPersonalStorage: Bool
     let isGroup: Bool
     let memberCount: Int
+    let avatarURL: String?
 }
 
 struct NEXOGroupMember: Decodable, Identifiable, Sendable {
@@ -301,6 +304,18 @@ final class NEXOMessagingService {
         ).execute()
     }
 
+    func loadGroupAvatarURL(conversationID: UUID) async throws -> String? {
+        let conversation: NEXOConversationRecord = try await supabase
+            .from("conversations").select()
+            .eq("id", value: conversationID)
+            .single().execute().value
+        guard let path = conversation.groupAvatarPath else { return nil }
+        let signedURL = try await supabase.storage
+            .from("conversation-media")
+            .createSignedURL(path: path, expiresIn: 3600)
+        return signedURL.absoluteString
+    }
+
     func addGroupMembers(conversationID: UUID, memberIDs: [UUID]) async throws {
         let _: Int = try await supabase.rpc(
             "add_group_members",
@@ -401,7 +416,8 @@ final class NEXOMessagingService {
             .from("messages").select().in("conversation_id", values: ids)
             .order("created_at", ascending: false).limit(100).execute().value
 
-        let summaries = conversations.map { conversation in
+        var summaries: [NEXOConversationSummary] = []
+        for conversation in conversations {
             let isPersonalStorage = conversation.kind == "personal_storage"
             let isGroup = conversation.type == "group" && !isPersonalStorage
             let peerID = members.first {
@@ -409,15 +425,25 @@ final class NEXOMessagingService {
             }?.userID
             let profile = profiles.first { $0.id == peerID }
             let message = recent.first { $0.conversationID == conversation.id }
-            return NEXOConversationSummary(
-                id: conversation.id,
-                title: isPersonalStorage ? "Хранилище NEXO" : (isGroup ? (conversation.groupName ?? "Группа") : (profile?.displayName ?? "NEXO")),
-                username: isPersonalStorage || isGroup ? nil : profile?.username,
-                lastMessage: message?.content,
-                updatedAt: message?.createdAt ?? conversation.updatedAt,
-                isPersonalStorage: isPersonalStorage,
-                isGroup: isGroup,
-                memberCount: members.filter { $0.conversationID == conversation.id }.count
+            var avatarURL: String?
+            if isGroup, let path = conversation.groupAvatarPath {
+                let signedURL = try? await supabase.storage
+                    .from("conversation-media")
+                    .createSignedURL(path: path, expiresIn: 3600)
+                avatarURL = signedURL?.absoluteString
+            }
+            summaries.append(
+                NEXOConversationSummary(
+                    id: conversation.id,
+                    title: isPersonalStorage ? "Хранилище NEXO" : (isGroup ? (conversation.groupName ?? "Группа") : (profile?.displayName ?? "NEXO")),
+                    username: isPersonalStorage || isGroup ? nil : profile?.username,
+                    lastMessage: message?.content,
+                    updatedAt: message?.createdAt ?? conversation.updatedAt,
+                    isPersonalStorage: isPersonalStorage,
+                    isGroup: isGroup,
+                    memberCount: members.filter { $0.conversationID == conversation.id }.count,
+                    avatarURL: avatarURL
+                )
             )
         }
         return summaries.sorted {
