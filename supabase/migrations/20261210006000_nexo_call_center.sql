@@ -56,7 +56,7 @@ begin
     join public.conversations c on c.id = cm.conversation_id
    where cm.conversation_id = p_conversation_id
      and c.type = 'direct'
-     and c.kind <> 'personal_storage';
+     and coalesce(c.kind, '') <> 'personal_storage';
 
   if v_member_count <> 2 or v_callee is null then
     raise exception 'Calls are available only in direct conversations';
