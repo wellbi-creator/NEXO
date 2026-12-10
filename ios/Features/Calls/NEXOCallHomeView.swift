@@ -20,15 +20,6 @@ final class NEXOCallHomeViewModel: ObservableObject {
         }
     }
 
-    func observe() async {
-        let (changes, channel) = await service.observeCalls()
-        for await _ in changes {
-            guard !Task.isCancelled else { break }
-            await load()
-        }
-        await channel.unsubscribe()
-    }
-
     func title(for call: NEXOCallRecord, currentUserID: UUID?) -> String {
         guard let currentUserID else { return "Звонок NEXO" }
         if call.callerID == currentUserID {
@@ -129,7 +120,6 @@ struct NEXOCallHomeView: View {
                 currentUserID = try? await NEXOSupabase.client.auth.session.user.id
                 await viewModel.load()
             }
-            .task { await viewModel.observe() }
         }
     }
 }
