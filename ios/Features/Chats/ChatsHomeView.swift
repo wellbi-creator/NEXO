@@ -44,14 +44,10 @@ struct MainTabView: View {
                     Label("Контакты", systemImage: "person.2")
                 }
 
-            NEXOPlaceholderTab(
-                title: "Звонки",
-                subtitle: "История и будущие аудио- и видеозвонки NEXO.",
-                symbol: "phone"
-            )
-            .tabItem {
-                Label("Звонки", systemImage: "phone")
-            }
+            NEXOCallHomeView()
+                .tabItem {
+                    Label("Звонки", systemImage: "phone")
+                }
 
             NEXOActivityHomeView()
                 .tabItem {
