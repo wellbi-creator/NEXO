@@ -29,16 +29,21 @@ final class NEXOWebRTCEngine {
         )
     }
 
-    func makePeerConnection(iceServerURLs: [String]) throws -> RTCPeerConnection {
-        guard !iceServerURLs.isEmpty else {
+    func makePeerConnection(
+        iceServerURLs: [String],
+        delegate: RTCPeerConnectionDelegate
+    ) throws -> RTCPeerConnection {
+        let normalizedURLs = iceServerURLs.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard !normalizedURLs.isEmpty else {
             throw NEXOWebRTCError.missingICEServers
         }
 
         let configuration = RTCConfiguration()
         configuration.iceServers = [
-            RTCIceServer(urlStrings: iceServerURLs)
+            RTCIceServer(urlStrings: normalizedURLs)
         ]
         configuration.sdpSemantics = .unifiedPlan
+        configuration.continualGatheringPolicy = .gatherContinually
 
         let constraints = RTCMediaConstraints(
             mandatoryConstraints: nil,
@@ -48,7 +53,7 @@ final class NEXOWebRTCEngine {
         guard let connection = factory.peerConnection(
             with: configuration,
             constraints: constraints,
-            delegate: nil
+            delegate: delegate
         ) else {
             throw NEXOWebRTCError.peerConnectionCreationFailed
         }
