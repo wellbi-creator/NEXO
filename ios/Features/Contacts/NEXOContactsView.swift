@@ -167,7 +167,7 @@ struct ContactsHomeView: View {
                                         }
                                     }
                                     .padding(13)
-                                    .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 17))
+                                    .nexoGlassSurface(cornerRadius: 19)
                                 }
                             }
                         }
@@ -180,7 +180,7 @@ struct ContactsHomeView: View {
                                     .foregroundStyle(.white.opacity(0.48))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(18)
-                                    .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 17))
+                                    .nexoGlassSurface(cornerRadius: 19)
                             } else {
                                 ForEach(viewModel.contacts) { profile in
                                     HStack(spacing: 12) {
@@ -209,7 +209,7 @@ struct ContactsHomeView: View {
                                         .accessibilityLabel("Написать")
                                     }
                                     .padding(13)
-                                    .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 17))
+                                    .nexoGlassSurface(cornerRadius: 19)
                                 }
                             }
                         }
