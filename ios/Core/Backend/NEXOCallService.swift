@@ -24,6 +24,34 @@ struct NEXOCallRecord: Decodable, Identifiable, Sendable {
     }
 }
 
+private struct NEXOStartCallParameters: Encodable, Sendable {
+    let conversationID: String
+    let callType: String
+
+    enum CodingKeys: String, CodingKey {
+        case conversationID = "p_conversation_id"
+        case callType = "p_call_type"
+    }
+}
+
+private struct NEXORespondToCallParameters: Encodable, Sendable {
+    let callID: String
+    let accept: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case callID = "p_call_id"
+        case accept = "p_accept"
+    }
+}
+
+private struct NEXOEndCallParameters: Encodable, Sendable {
+    let callID: String
+
+    enum CodingKeys: String, CodingKey {
+        case callID = "p_call_id"
+    }
+}
+
 @MainActor
 final class NEXOCallService {
     private let supabase = NEXOSupabase.client
@@ -31,21 +59,27 @@ final class NEXOCallService {
     func startCall(conversationID: UUID, type: String) async throws -> UUID {
         try await supabase.rpc(
             "start_call",
-            params: ["p_conversation_id": conversationID.uuidString, "p_call_type": type]
+            params: NEXOStartCallParameters(
+                conversationID: conversationID.uuidString,
+                callType: type
+            )
         ).execute().value
     }
 
     func respondToCall(id: UUID, accept: Bool) async throws {
         let _: UUID = try await supabase.rpc(
             "respond_to_call",
-            params: ["p_call_id": id.uuidString, "p_accept": accept]
+            params: NEXORespondToCallParameters(
+                callID: id.uuidString,
+                accept: accept
+            )
         ).execute().value
     }
 
     func endCall(id: UUID) async throws {
         let _: UUID = try await supabase.rpc(
             "end_call",
-            params: ["p_call_id": id.uuidString]
+            params: NEXOEndCallParameters(callID: id.uuidString)
         ).execute().value
     }
 
@@ -54,7 +88,7 @@ final class NEXOCallService {
         return try await supabase
             .from("call_sessions")
             .select()
-            .or("caller_id.eq.\(user.id.uuidString),callee_id.eq.\(user.id.uuidString)")
+            .or("caller_id.eq.\\(user.id.uuidString),callee_id.eq.\\(user.id.uuidString)")
             .order("created_at", ascending: false)
             .limit(100)
             .execute()
