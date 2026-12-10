@@ -196,7 +196,7 @@ struct ChatsHomeView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.nexoObsidian.ignoresSafeArea()
+                NEXOAtmosphereBackground()
 
                 VStack(spacing: 0) {
                     HStack {
@@ -386,7 +386,7 @@ private struct NewChatIntroSheet: View {
 
     var body: some View {
         ZStack {
-            Color.nexoObsidian.ignoresSafeArea()
+            NEXOAtmosphereBackground()
             VStack(spacing: 16) {
                 Image(systemName: "person.crop.circle.badge.plus")
                     .font(.system(size: 38, weight: .light))
