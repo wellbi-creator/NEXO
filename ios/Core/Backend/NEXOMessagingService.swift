@@ -97,12 +97,20 @@ struct NEXOConversationSummary: Identifiable, Sendable {
     let memberCount: Int
 }
 
-struct NEXOGroupMember: Identifiable, Sendable {
-    let id: UUID
+struct NEXOGroupMember: Decodable, Identifiable, Sendable {
+    let userID: UUID
     let displayName: String
     let username: String?
     let role: String
     let joinedAt: Date
+    var id: UUID { userID }
+    enum CodingKeys: String, CodingKey {
+        case userID = "user_id"
+        case displayName = "display_name"
+        case username
+        case role = "member_role"
+        case joinedAt = "joined_at"
+    }
 }
 
 struct NEXOTypingRecord: Decodable, Sendable, Identifiable {
@@ -332,28 +340,11 @@ final class NEXOMessagingService {
     }
 
     func loadGroupMembers(conversationID: UUID) async throws -> [NEXOGroupMember] {
-        let members: [NEXOConversationMemberRecord] = try await supabase
-            .from("conversation_members").select()
-            .eq("conversation_id", value: conversationID)
-            .order("joined_at", ascending: true)
-            .execute().value
-        guard !members.isEmpty else { return [] }
-        let profiles: [NEXOProfile] = try await supabase
-            .from("profiles").select()
-            .in("id", values: members.map { $0.userID.uuidString })
-            .execute().value
-        return members.compactMap { member in
-            guard let profile = profiles.first(where: { $0.id == member.userID }) else { return nil }
-            return NEXOGroupMember(
-                id: member.userID,
-                displayName: profile.displayName,
-                username: profile.username,
-                role: member.memberRole,
-                joinedAt: member.joinedAt
-            )
-        }
+        try await supabase.rpc(
+            "get_group_members",
+            params: ["p_conversation_id": conversationID.uuidString]
+        ).execute().value
     }
-
 
     func loadPendingRequests() async throws -> [NEXOIncomingContactRequest] {
         let user = try await supabase.auth.session.user
