@@ -268,7 +268,7 @@ struct ChatsHomeView: View {
                                             }
                                         }
                                         .padding(13)
-                                        .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 19))
+                                        .nexoGlassSurface(cornerRadius: 21)
                                     }
                                     .buttonStyle(.plain)
                                 }
