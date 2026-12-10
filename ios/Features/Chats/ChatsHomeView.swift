@@ -243,17 +243,21 @@ struct ChatsHomeView: View {
                                         }
                                     } label: {
                                         HStack(spacing: 13) {
-                                            Image(systemName: conversation.isPersonalStorage ? "externaldrive.fill" : (conversation.isGroup ? "person.3.fill" : "person.crop.circle.fill"))
-                                                .font(.system(size: conversation.isPersonalStorage || conversation.isGroup ? 22 : 35, weight: .light))
-                                                .foregroundStyle(conversation.isPersonalStorage || conversation.isGroup ? Color.nexoPurple : .white.opacity(0.82))
-                                                .frame(width: 52, height: 52)
-                                                .background(conversation.isPersonalStorage || conversation.isGroup ? Color.nexoPurple.opacity(0.14) : .white.opacity(0.07), in: Circle())
-                                                .overlay {
-                                                    Circle().stroke(
-                                                        conversation.isPersonalStorage || conversation.isGroup ? Color.nexoPurple.opacity(0.35) : .white.opacity(0.08),
-                                                        lineWidth: 1
-                                                    )
-                                                }
+                                            if conversation.isGroup {
+                                                NEXOGroupAvatarView(url: conversation.avatarURL, size: 52)
+                                            } else {
+                                                Image(systemName: conversation.isPersonalStorage ? "externaldrive.fill" : "person.crop.circle.fill")
+                                                    .font(.system(size: conversation.isPersonalStorage ? 22 : 35, weight: .light))
+                                                    .foregroundStyle(conversation.isPersonalStorage ? Color.nexoPurple : .white.opacity(0.82))
+                                                    .frame(width: 52, height: 52)
+                                                    .background(conversation.isPersonalStorage ? Color.nexoPurple.opacity(0.14) : .white.opacity(0.07), in: Circle())
+                                                    .overlay {
+                                                        Circle().stroke(
+                                                            conversation.isPersonalStorage ? Color.nexoPurple.opacity(0.35) : .white.opacity(0.08),
+                                                            lineWidth: 1
+                                                        )
+                                                    }
+                                            }
                                             VStack(alignment: .leading, spacing: 5) {
                                                 HStack {
                                                     Text(conversation.title)

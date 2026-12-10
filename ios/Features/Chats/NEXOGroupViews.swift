@@ -2,6 +2,42 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
+struct NEXOGroupAvatarView: View {
+    let url: String?
+    let size: CGFloat
+
+    var body: some View {
+        Group {
+            if let url, let imageURL = URL(string: url) {
+                AsyncImage(url: imageURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        fallback
+                    }
+                }
+            } else {
+                fallback
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .overlay {
+            Circle().stroke(.white.opacity(0.16), lineWidth: 1)
+        }
+    }
+
+    private var fallback: some View {
+        Circle()
+            .fill(Color.nexoPurple.opacity(0.16))
+            .overlay {
+                Image(systemName: "person.3.fill")
+                    .font(.system(size: size * 0.34, weight: .medium))
+                    .foregroundStyle(Color.nexoPurple)
+            }
+    }
+}
+
 struct NEXOGroupCreationView: View {
     let onCreated: (UUID, String) -> Void
 
@@ -207,6 +243,7 @@ struct NEXOGroupManagementView: View {
     @State private var showLeaveConfirmation = false
     @State private var photoItem: PhotosPickerItem?
     @State private var avatarData: Data?
+    @State private var avatarURL: String?
     @State private var avatarMimeType = "image/jpeg"
     @State private var errorMessage: String?
 
@@ -232,16 +269,10 @@ struct NEXOGroupManagementView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(spacing: 10) {
+                            let currentAvatarURL = avatarURL
                             PhotosPicker(selection: $photoItem, matching: .images) {
                                 ZStack(alignment: .bottomTrailing) {
-                                    Circle()
-                                        .fill(.white.opacity(0.08))
-                                        .frame(width: 86, height: 86)
-                                        .overlay {
-                                            Image(systemName: "person.3.fill")
-                                                .font(.system(size: 28))
-                                                .foregroundStyle(Color.nexoPurple)
-                                        }
+                                    NEXOGroupAvatarView(url: currentAvatarURL, size: 86)
                                     Image(systemName: "camera.fill")
                                         .font(.system(size: 11, weight: .bold))
                                         .foregroundStyle(.black)
@@ -418,6 +449,7 @@ struct NEXOGroupManagementView: View {
         do {
             currentUserID = try await service.currentUserID()
             members = try await service.loadGroupMembers(conversationID: conversationID)
+            avatarURL = try await service.loadGroupAvatarURL(conversationID: conversationID)
             isAdmin = members.first(where: { $0.id == currentUserID })?.role == "admin"
         } catch { errorMessage = "Не удалось загрузить участников группы." }
     }
@@ -439,6 +471,7 @@ struct NEXOGroupManagementView: View {
             try await service.updateGroupInfo(conversationID: conversationID, name: clean, avatarPath: path)
             name = clean
             avatarData = nil
+            avatarURL = try await service.loadGroupAvatarURL(conversationID: conversationID)
             onNameUpdated(clean)
         } catch { errorMessage = error.localizedDescription }
     }
