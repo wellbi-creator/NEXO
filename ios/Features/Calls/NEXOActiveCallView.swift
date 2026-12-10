@@ -12,7 +12,7 @@ private struct NEXOCallMemberLookup: Decodable, Sendable {
 final class NEXOCallCoordinator: ObservableObject {
     @Published private(set) var call: NEXOCallRecord?
     @Published private(set) var isIncoming = false
-    @Published private(set) var isCallPresented = false
+    @Published var isCallPresented = false
     @Published private(set) var isMicrophoneEnabled = true
     @Published private(set) var statusText = "Подключаемся…"
     @Published var errorMessage: String?
