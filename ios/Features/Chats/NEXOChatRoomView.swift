@@ -14,6 +14,7 @@ final class NEXOChatRoomViewModel: ObservableObject {
     @Published private(set) var peerIsTyping = false
     @Published private(set) var peerReadAt: Date?
     @Published private(set) var groupMemberNames: [UUID: String] = [:]
+    @Published private(set) var groupAvatarURL: String?
     @Published var errorMessage: String?
 
     let conversationID: UUID
@@ -38,6 +39,7 @@ final class NEXOChatRoomViewModel: ObservableObject {
             if isGroup {
                 let members = try await service.loadGroupMembers(conversationID: conversationID)
                 groupMemberNames = Dictionary(uniqueKeysWithValues: members.map { ($0.id, $0.displayName) })
+                groupAvatarURL = try await service.loadGroupAvatarURL(conversationID: conversationID)
             }
             try await service.markConversationRead(conversationID)
             peerReadAt = try await service.loadPeerReadAt(conversationID: conversationID)
@@ -230,6 +232,9 @@ struct NEXOChatRoomView: View {
                             .background(.white.opacity(0.08), in: Circle())
                     }
 
+                    if isGroup {
+                        NEXOGroupAvatarView(url: viewModel.groupAvatarURL, size: 42)
+                    }
                     VStack(alignment: .leading, spacing: 3) {
                         Text(displayedTitle)
                             .font(.system(size: 17, weight: .semibold))
