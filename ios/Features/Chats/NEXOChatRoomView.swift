@@ -235,7 +235,8 @@ struct NEXOChatRoomView: View {
                         .padding(.bottom, 6)
                 }
 
-                HStack(alignment: .bottom, spacing: 8) {
+                VStack(spacing: 0) {
+                    HStack(alignment: .bottom, spacing: 8) {
                     Menu {
                         PhotosPicker(
                             selection: $photoPickerItem,
@@ -284,17 +285,18 @@ struct NEXOChatRoomView: View {
                     .frame(width: 46, height: 46)
                     .background(Color.nexoPlatinum, in: Circle())
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isSending)
-                }
-                if viewModel.isUploadingAttachment {
-                    HStack(spacing: 8) {
+                    }
+                    if viewModel.isUploadingAttachment {
+                        HStack(spacing: 8) {
                         ProgressView().tint(Color.nexoPurple)
                         Text("Отправляем файл…")
                             .font(.system(size: 12))
                             .foregroundStyle(.white.opacity(0.6))
                         Spacer()
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 8)
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, 8)
+                    }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
