@@ -243,7 +243,7 @@ returns table (user_id uuid, member_role text, joined_at timestamptz, display_na
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $members$
 begin
   if auth.uid() is null then
     raise exception 'Authentication required' using errcode = '28000';
@@ -351,7 +351,7 @@ as $$ select private.remove_group_member(p_conversation_id, p_member_id); $$;
 create or replace function public.get_group_members(p_conversation_id uuid)
 returns table (user_id uuid, member_role text, joined_at timestamptz, display_name text, username text)
 language sql security invoker set search_path = ''
-as $ select * from private.get_group_members(p_conversation_id); $;
+as $members$ select * from private.get_group_members(p_conversation_id); $members$;
 
 create or replace function public.leave_group(p_conversation_id uuid)
 returns void language sql security invoker set search_path = ''
