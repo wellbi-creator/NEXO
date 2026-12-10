@@ -21,6 +21,7 @@ final class NEXOCallCoordinator: ObservableObject {
     private let conversationTitle: String
     private let service = NEXOCallService()
     private let supabase = NEXOSupabase.client
+    private let callKit = NEXOCallKitManager.shared
     private var currentUserID: UUID?
     private var mediaSession: NEXOWebRTCCallSession?
     private var observerTask: Task<Void, Never>?
@@ -28,6 +29,14 @@ final class NEXOCallCoordinator: ObservableObject {
     init(conversationID: UUID, conversationTitle: String) {
         self.conversationID = conversationID
         self.conversationTitle = conversationTitle
+        callKit.onAnswerCall = { [weak self] callID in
+            guard self?.call?.id == callID else { return }
+            Task { await self?.acceptIncomingCall() }
+        }
+        callKit.onEndCall = { [weak self] callID in
+            guard self?.call?.id == callID else { return }
+            Task { await self?.endCall() }
+        }
     }
 
     func observeCalls() async {
@@ -58,8 +67,13 @@ final class NEXOCallCoordinator: ObservableObject {
             isIncoming = false
             isCallPresented = true
             statusText = "Вызов отправлен…"
+            try await callKit.startOutgoingCall(callID: callID, contactName: conversationTitle)
             try await startMedia(for: record, userID: userID)
         } catch {
+            if let call {
+                try? await service.endCall(id: call.id)
+                callKit.reportEnded(callID: call.id, failed: true)
+            }
             errorMessage = error.localizedDescription
             closeMedia()
         }
@@ -89,12 +103,14 @@ final class NEXOCallCoordinator: ObservableObject {
         } catch {
             errorMessage = error.localizedDescription
         }
+        callKit.reportEnded(callID: call.id)
         clearCall()
     }
 
     func endCall() async {
         if let call {
             try? await service.endCall(id: call.id)
+            callKit.reportEnded(callID: call.id)
         }
         clearCall()
     }
@@ -125,6 +141,7 @@ final class NEXOCallCoordinator: ObservableObject {
             if ["ended", "rejected", "cancelled", "missed", "failed"].contains(latestCall.status) {
                 if call?.id == latestCall.id {
                     statusText = statusLabel(for: latestCall.status)
+                    callKit.reportEnded(callID: latestCall.id, failed: latestCall.status == "failed", missed: latestCall.status == "missed")
                     clearCall()
                 }
                 return
@@ -141,6 +158,7 @@ final class NEXOCallCoordinator: ObservableObject {
                 isIncoming = true
                 isCallPresented = true
                 statusText = "Входящий аудиозвонок"
+                callKit.reportIncomingCall(callID: latestCall.id, contactName: conversationTitle)
             } else if latestCall.status == "accepted" {
                 isIncoming = false
                 isCallPresented = true
@@ -170,6 +188,7 @@ final class NEXOCallCoordinator: ObservableObject {
             switch state {
             case .connected, .completed:
                 self.statusText = "Соединение установлено"
+                self.callKit.reportConnected(callID: record.id)
             case .checking:
                 self.statusText = "Устанавливаем соединение…"
             case .disconnected:
