@@ -28,6 +28,27 @@ struct NEXOCallRecord: Decodable, Identifiable, Sendable {
 final class NEXOCallService {
     private let supabase = NEXOSupabase.client
 
+    func startCall(conversationID: UUID, type: String) async throws -> UUID {
+        try await supabase.rpc(
+            "start_call",
+            params: ["p_conversation_id": conversationID.uuidString, "p_call_type": type]
+        ).execute().value
+    }
+
+    func respondToCall(id: UUID, accept: Bool) async throws {
+        let _: UUID = try await supabase.rpc(
+            "respond_to_call",
+            params: ["p_call_id": id.uuidString, "p_accept": accept]
+        ).execute().value
+    }
+
+    func endCall(id: UUID) async throws {
+        let _: UUID = try await supabase.rpc(
+            "end_call",
+            params: ["p_call_id": id.uuidString]
+        ).execute().value
+    }
+
     func loadHistory() async throws -> [NEXOCallRecord] {
         let user = try await supabase.auth.session.user
         return try await supabase
