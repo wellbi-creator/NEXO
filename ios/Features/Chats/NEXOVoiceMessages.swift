@@ -45,7 +45,7 @@ final class NEXOVoiceRecorder: ObservableObject {
 
         let newRecorder = try AVAudioRecorder(url: url, settings: settings)
         newRecorder.prepareToRecord()
-        guard newRecorder.record() else {
+        guard newRecorder.record(forDuration: 180) else {
             try? session.setActive(false)
             throw NEXOVoiceRecorderError.recordingFailed
         }
@@ -146,7 +146,7 @@ struct NEXOVoiceMessagePlayer: View {
                 .buttonStyle(.plain)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Голосовое сообщение")
+                    Text(title)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(isMine ? .black : .white)
                         .lineLimit(1)
@@ -179,7 +179,7 @@ struct NEXOVoiceMessagePlayer: View {
 
     private var progress: CGFloat {
         guard let player, player.duration > 0 else { return 0 }
-        return min(1, max(0, player.currentTime / player.duration))
+        return CGFloat(min(1, max(0, player.currentTime / player.duration)))
     }
 
     private var timeLabel: String {
