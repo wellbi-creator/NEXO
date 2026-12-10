@@ -37,7 +37,7 @@ begin
   end if;
 
   select count(distinct member_id) into v_member_count
-  from unnest(coalesce(p_member_ids, array[]::uuid[])) as member_id
+  from unnest(coalesce(p_member_ids, array[]::uuid[])) as members(member_id)
   where member_id is not null and member_id <> v_user_id;
   if v_member_count < 1 or v_member_count > 49 then
     raise exception 'A group needs 1 to 49 other members' using errcode = '22023';
@@ -45,7 +45,7 @@ begin
 
   if exists (
     select 1
-    from unnest(coalesce(p_member_ids, array[]::uuid[])) as member_id
+    from unnest(coalesce(p_member_ids, array[]::uuid[])) as members(member_id)
     where member_id is null or member_id = v_user_id
        or not private.is_contact(member_id)
   ) then
@@ -62,7 +62,7 @@ begin
   insert into public.conversation_members(conversation_id, user_id, member_role)
   select v_conversation_id, member_id, 'member'
   from (
-    select distinct unnest(coalesce(p_member_ids, array[]::uuid[])) as member_id
+    select distinct unnest(coalesce(p_member_ids, array[]::uuid[])) as members(member_id)
   ) selected_members
   where member_id <> v_user_id;
 
@@ -105,7 +105,7 @@ begin
 
   update public.conversations
   set group_name = v_name,
-      group_avatar_path = p_avatar_path,
+      group_avatar_path = coalesce(p_avatar_path, group_avatar_path),
       updated_at = now()
   where id = p_conversation_id;
 end;
@@ -136,11 +136,11 @@ begin
   end if;
 
   select count(distinct member_id) into v_requested
-  from unnest(coalesce(p_member_ids, array[]::uuid[])) as member_id
+  from unnest(coalesce(p_member_ids, array[]::uuid[])) as members(member_id)
   where member_id is not null and member_id <> v_user_id;
   if v_requested = 0 then return 0; end if;
   if exists (
-    select 1 from unnest(coalesce(p_member_ids, array[]::uuid[])) as member_id
+    select 1 from unnest(coalesce(p_member_ids, array[]::uuid[])) as members(member_id)
     where member_id is null or member_id = v_user_id
        or not private.is_contact(member_id)
   ) then
@@ -156,7 +156,7 @@ begin
   insert into public.conversation_members(conversation_id, user_id, member_role)
   select p_conversation_id, member_id, 'member'
   from (
-    select distinct unnest(coalesce(p_member_ids, array[]::uuid[])) as member_id
+    select distinct unnest(coalesce(p_member_ids, array[]::uuid[])) as members(member_id)
   ) selected_members
   where member_id <> v_user_id
   on conflict (conversation_id, user_id) do nothing;
@@ -181,7 +181,7 @@ begin
   if v_user_id is null then
     raise exception 'Authentication required' using errcode = '28000';
   end if;
-  if p_role not in ('admin', 'member') or p_member_id = v_user_id then
+  if p_role is null or p_role not in ('admin', 'member') or p_member_id = v_user_id then
     raise exception 'Invalid role change' using errcode = '22023';
   end if;
   if not exists (
@@ -238,6 +238,31 @@ begin
 end;
 $$;
 
+create or replace function private.get_group_members(p_conversation_id uuid)
+returns table (user_id uuid, member_role text, joined_at timestamptz, display_name text, username text)
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '28000';
+  end if;
+  if not exists (
+    select 1 from public.conversation_members cm
+    where cm.conversation_id = p_conversation_id and cm.user_id = auth.uid()
+  ) then
+    raise exception 'Group membership required' using errcode = '42501';
+  end if;
+  return query
+    select cm.user_id, cm.member_role, cm.joined_at, p.display_name, p.username
+    from public.conversation_members cm
+    join public.profiles p on p.id = cm.user_id
+    where cm.conversation_id = p_conversation_id
+    order by cm.joined_at, cm.user_id;
+end;
+$;
+
 create or replace function private.leave_group(p_conversation_id uuid)
 returns void
 language plpgsql
@@ -293,13 +318,13 @@ revoke all on function private.update_group_info(uuid, text, text) from public, 
 revoke all on function private.add_group_members(uuid, uuid[]) from public, anon;
 revoke all on function private.set_group_member_role(uuid, uuid, text) from public, anon;
 revoke all on function private.remove_group_member(uuid, uuid) from public, anon;
-revoke all on function private.leave_group(uuid) from public, anon;
+revoke all on function private.leave_group(uuid) from public, anon;\nrevoke all on function private.get_group_members(uuid) from public, anon;
 grant execute on function private.create_group(text, uuid[]) to authenticated;
 grant execute on function private.update_group_info(uuid, text, text) to authenticated;
 grant execute on function private.add_group_members(uuid, uuid[]) to authenticated;
 grant execute on function private.set_group_member_role(uuid, uuid, text) to authenticated;
 grant execute on function private.remove_group_member(uuid, uuid) to authenticated;
-grant execute on function private.leave_group(uuid) to authenticated;
+grant execute on function private.leave_group(uuid) to authenticated;\ngrant execute on function private.get_group_members(uuid) to authenticated;
 
 create or replace function public.create_group(p_name text, p_member_ids uuid[])
 returns uuid language sql security invoker set search_path = ''
@@ -321,6 +346,11 @@ create or replace function public.remove_group_member(p_conversation_id uuid, p_
 returns void language sql security invoker set search_path = ''
 as $$ select private.remove_group_member(p_conversation_id, p_member_id); $$;
 
+create or replace function public.get_group_members(p_conversation_id uuid)
+returns table (user_id uuid, member_role text, joined_at timestamptz, display_name text, username text)
+language sql security invoker set search_path = ''
+as $ select * from private.get_group_members(p_conversation_id); $;
+
 create or replace function public.leave_group(p_conversation_id uuid)
 returns void language sql security invoker set search_path = ''
 as $$ select private.leave_group(p_conversation_id); $$;
@@ -330,13 +360,13 @@ revoke all on function public.update_group_info(uuid, text, text) from public, a
 revoke all on function public.add_group_members(uuid, uuid[]) from public, anon;
 revoke all on function public.set_group_member_role(uuid, uuid, text) from public, anon;
 revoke all on function public.remove_group_member(uuid, uuid) from public, anon;
-revoke all on function public.leave_group(uuid) from public, anon;
+revoke all on function public.leave_group(uuid) from public, anon;\nrevoke all on function public.get_group_members(uuid) from public, anon;
 grant execute on function public.create_group(text, uuid[]) to authenticated;
 grant execute on function public.update_group_info(uuid, text, text) to authenticated;
 grant execute on function public.add_group_members(uuid, uuid[]) to authenticated;
 grant execute on function public.set_group_member_role(uuid, uuid, text) to authenticated;
 grant execute on function public.remove_group_member(uuid, uuid) to authenticated;
-grant execute on function public.leave_group(uuid) to authenticated;
+grant execute on function public.leave_group(uuid) to authenticated;\ngrant execute on function public.get_group_members(uuid) to authenticated;
 
 comment on column public.conversations.group_name is 'Display name for regular group conversations.';
 comment on column public.conversations.group_avatar_path is 'Private Storage object path for the group avatar.';
