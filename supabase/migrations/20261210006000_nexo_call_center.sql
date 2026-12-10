@@ -50,7 +50,7 @@ begin
     raise exception 'Unsupported call type';
   end if;
 
-  select count(*), max(cm.user_id) filter (where cm.user_id <> v_caller)
+  select count(*), (array_agg(cm.user_id) filter (where cm.user_id <> v_caller))[1]
     into v_member_count, v_callee
     from public.conversation_members cm
     join public.conversations c on c.id = cm.conversation_id
