@@ -403,6 +403,7 @@ final class NEXOMessagingService {
 
         let summaries = conversations.map { conversation in
             let isPersonalStorage = conversation.kind == "personal_storage"
+            let isGroup = conversation.type == "group" && !isPersonalStorage
             let peerID = members.first {
                 $0.conversationID == conversation.id && $0.userID != user.id
             }?.userID
@@ -410,12 +411,12 @@ final class NEXOMessagingService {
             let message = recent.first { $0.conversationID == conversation.id }
             return NEXOConversationSummary(
                 id: conversation.id,
-                title: isPersonalStorage ? "Хранилище NEXO" : (profile?.displayName ?? "NEXO"),
-                username: isPersonalStorage ? nil : profile?.username,
+                title: isPersonalStorage ? "Хранилище NEXO" : (isGroup ? (conversation.groupName ?? "Группа") : (profile?.displayName ?? "NEXO")),
+                username: isPersonalStorage || isGroup ? nil : profile?.username,
                 lastMessage: message?.content,
                 updatedAt: message?.createdAt ?? conversation.updatedAt,
                 isPersonalStorage: isPersonalStorage,
-                isGroup: conversation.type == "group" && !isPersonalStorage,
+                isGroup: isGroup,
                 memberCount: members.filter { $0.conversationID == conversation.id }.count
             )
         }
