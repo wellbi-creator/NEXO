@@ -318,13 +318,15 @@ revoke all on function private.update_group_info(uuid, text, text) from public, 
 revoke all on function private.add_group_members(uuid, uuid[]) from public, anon;
 revoke all on function private.set_group_member_role(uuid, uuid, text) from public, anon;
 revoke all on function private.remove_group_member(uuid, uuid) from public, anon;
-revoke all on function private.leave_group(uuid) from public, anon;\nrevoke all on function private.get_group_members(uuid) from public, anon;
+revoke all on function private.leave_group(uuid) from public, anon;
+revoke all on function private.get_group_members(uuid) from public, anon;
 grant execute on function private.create_group(text, uuid[]) to authenticated;
 grant execute on function private.update_group_info(uuid, text, text) to authenticated;
 grant execute on function private.add_group_members(uuid, uuid[]) to authenticated;
 grant execute on function private.set_group_member_role(uuid, uuid, text) to authenticated;
 grant execute on function private.remove_group_member(uuid, uuid) to authenticated;
-grant execute on function private.leave_group(uuid) to authenticated;\ngrant execute on function private.get_group_members(uuid) to authenticated;
+grant execute on function private.leave_group(uuid) to authenticated;
+grant execute on function private.get_group_members(uuid) to authenticated;
 
 create or replace function public.create_group(p_name text, p_member_ids uuid[])
 returns uuid language sql security invoker set search_path = ''
@@ -360,13 +362,15 @@ revoke all on function public.update_group_info(uuid, text, text) from public, a
 revoke all on function public.add_group_members(uuid, uuid[]) from public, anon;
 revoke all on function public.set_group_member_role(uuid, uuid, text) from public, anon;
 revoke all on function public.remove_group_member(uuid, uuid) from public, anon;
-revoke all on function public.leave_group(uuid) from public, anon;\nrevoke all on function public.get_group_members(uuid) from public, anon;
+revoke all on function public.leave_group(uuid) from public, anon;
+revoke all on function public.get_group_members(uuid) from public, anon;
 grant execute on function public.create_group(text, uuid[]) to authenticated;
 grant execute on function public.update_group_info(uuid, text, text) to authenticated;
 grant execute on function public.add_group_members(uuid, uuid[]) to authenticated;
 grant execute on function public.set_group_member_role(uuid, uuid, text) to authenticated;
 grant execute on function public.remove_group_member(uuid, uuid) to authenticated;
-grant execute on function public.leave_group(uuid) to authenticated;\ngrant execute on function public.get_group_members(uuid) to authenticated;
+grant execute on function public.leave_group(uuid) to authenticated;
+grant execute on function public.get_group_members(uuid) to authenticated;
 
 comment on column public.conversations.group_name is 'Display name for regular group conversations.';
 comment on column public.conversations.group_avatar_path is 'Private Storage object path for the group avatar.';
