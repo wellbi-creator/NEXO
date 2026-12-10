@@ -73,7 +73,7 @@ struct ContactsHomeView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.nexoObsidian.ignoresSafeArea()
+                NEXOAtmosphereBackground()
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
