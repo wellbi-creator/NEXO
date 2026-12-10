@@ -60,15 +60,4 @@ final class NEXOCallService {
             .execute()
             .value
     }
-
-    func observeCalls() async -> (AsyncStream<AnyAction>, RealtimeChannelV2) {
-        let channel = await supabase.channel("nexo-call-history")
-        let changes = await channel.postgresChange(
-            AnyAction.self,
-            schema: "public",
-            table: "call_sessions"
-        )
-        await channel.subscribe()
-        return (changes, channel)
-    }
 }
