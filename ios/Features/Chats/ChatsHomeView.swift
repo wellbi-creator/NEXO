@@ -223,11 +223,17 @@ struct ChatsHomeView: View {
                                         onOpenConversation(conversation.id, conversation.title)
                                     } label: {
                                         HStack(spacing: 13) {
-                                            Image(systemName: "person.crop.circle.fill")
-                                                .font(.system(size: 35, weight: .light))
-                                                .foregroundStyle(.white.opacity(0.82))
+                                            Image(systemName: conversation.isPersonalStorage ? "externaldrive.fill" : "person.crop.circle.fill")
+                                                .font(.system(size: conversation.isPersonalStorage ? 22 : 35, weight: .light))
+                                                .foregroundStyle(conversation.isPersonalStorage ? Color.nexoPurple : .white.opacity(0.82))
                                                 .frame(width: 52, height: 52)
-                                                .background(.white.opacity(0.07), in: Circle())
+                                                .background(conversation.isPersonalStorage ? Color.nexoPurple.opacity(0.14) : .white.opacity(0.07), in: Circle())
+                                                .overlay {
+                                                    Circle().stroke(
+                                                        conversation.isPersonalStorage ? Color.nexoPurple.opacity(0.35) : .white.opacity(0.08),
+                                                        lineWidth: 1
+                                                    )
+                                                }
                                             VStack(alignment: .leading, spacing: 5) {
                                                 HStack {
                                                     Text(conversation.title)
@@ -238,7 +244,7 @@ struct ChatsHomeView: View {
                                                         .font(.system(size: 10))
                                                         .foregroundStyle(.white.opacity(0.38))
                                                 }
-                                                Text(conversation.lastMessage ?? "Начни разговор")
+                                                Text(conversation.lastMessage ?? (conversation.isPersonalStorage ? "Личные заметки и файлы" : "Начни разговор"))
                                                     .font(.system(size: 13))
                                                     .foregroundStyle(.white.opacity(0.5))
                                                     .lineLimit(1)
