@@ -83,6 +83,16 @@ final class NEXOCallService {
         ).execute().value
     }
 
+    func loadCall(id: UUID) async throws -> NEXOCallRecord {
+        try await supabase
+            .from("call_sessions")
+            .select()
+            .eq("id", value: id.uuidString)
+            .single()
+            .execute()
+            .value
+    }
+
     func loadHistory() async throws -> [NEXOCallRecord] {
         let user = try await supabase.auth.session.user
         return try await supabase
