@@ -269,9 +269,10 @@ struct NEXOGroupManagementView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(spacing: 10) {
+                            let currentAvatarURL = avatarURL
                             PhotosPicker(selection: $photoItem, matching: .images) {
                                 ZStack(alignment: .bottomTrailing) {
-                                    NEXOGroupAvatarView(url: avatarURL, size: 86)
+                                    NEXOGroupAvatarView(url: currentAvatarURL, size: 86)
                                     Image(systemName: "camera.fill")
                                         .font(.system(size: 11, weight: .bold))
                                         .foregroundStyle(.black)
