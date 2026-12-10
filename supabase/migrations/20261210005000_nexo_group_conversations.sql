@@ -261,7 +261,7 @@ begin
     where cm.conversation_id = p_conversation_id
     order by cm.joined_at, cm.user_id;
 end;
-$;
+$members$;
 
 create or replace function private.leave_group(p_conversation_id uuid)
 returns void
