@@ -63,7 +63,7 @@ final class NEXOActivityService {
 
         return records.map { record in
             let actor = profiles.first { $0.id == record.actorID }
-            let name = actor?.displayName ?? actor?.username.map { "@\($0)" } ?? "Пользователь NEXO"
+            let name = actor?.displayName ?? (actor?.username).map { "@\($0)" } ?? "Пользователь NEXO"
             let conversation = conversations.first { $0.id == record.conversationID }
 
             switch record.eventType {
@@ -112,13 +112,13 @@ final class NEXOActivityService {
         let records: [NEXOActivityRecord] = try await supabase
             .from("user_activity").select()
             .eq("recipient_id", value: user.id)
-            .is("read_at", value: nil)
             .execute().value
-        guard !records.isEmpty else { return }
+        let unreadIDs = records.filter { $0.readAt == nil }.map { $0.id.uuidString }
+        guard !unreadIDs.isEmpty else { return }
         try await supabase
             .from("user_activity")
             .update(NEXOActivityReadUpdate(readAt: Date()))
-            .in("id", values: records.map { $0.id.uuidString })
+            .in("id", values: unreadIDs)
             .eq("recipient_id", value: user.id)
             .execute()
     }
