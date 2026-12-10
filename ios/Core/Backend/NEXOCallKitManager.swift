@@ -55,7 +55,7 @@ final class NEXOCallKitManager: NSObject {
     }
 
     func reportConnected(callID: UUID) {
-        provider.reportCall(with: callID, connectedAt: Date())
+        provider.reportOutgoingCall(with: callID, connectedAt: Date())
     }
 
     func reportEnded(callID: UUID, failed: Bool = false, missed: Bool = false) {
