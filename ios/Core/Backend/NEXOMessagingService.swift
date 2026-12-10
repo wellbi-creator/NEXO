@@ -336,7 +336,7 @@ final class NEXOMessagingService {
             .replacingOccurrences(of: "/", with: "_")
         let ext = URL(fileURLWithPath: safeName).pathExtension
         let objectName = ext.isEmpty ? UUID().uuidString : "\(UUID().uuidString).\(ext)"
-        let path = "\(conversationID.uuidString)/\(user.id.uuidString)/\(objectName)"
+        let path = "\(conversationID.uuidString.lowercased())/\(user.id.uuidString.lowercased())/\(objectName)"
 
         try await supabase.storage
             .from("conversation-media")
