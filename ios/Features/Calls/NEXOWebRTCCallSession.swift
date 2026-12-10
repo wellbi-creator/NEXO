@@ -20,6 +20,8 @@ final class NEXOWebRTCCallSession: NSObject {
     private var pendingRemoteCandidates: [RTCIceCandidate] = []
     private var hasRemoteDescription = false
 
+    var onICEStateChanged: (@MainActor (RTCIceConnectionState) -> Void)?
+
     init(call: NEXOCallRecord, currentUserID: UUID, iceServerURLs: [String]) throws {
         guard currentUserID == call.callerID || currentUserID == call.calleeID else {
             throw NEXOWebRTCCallError.notParticipant
@@ -243,7 +245,11 @@ extension NEXOWebRTCCallSession: RTCPeerConnectionDelegate {
 
     nonisolated func peerConnectionShouldNegotiate(_ peerConnection: RTCPeerConnection) {}
 
-    nonisolated func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCIceConnectionState) {}
+    nonisolated func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCIceConnectionState) {
+        Task { @MainActor [weak self] in
+            self?.onICEStateChanged?(newState)
+        }
+    }
 
     nonisolated func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCIceGatheringState) {}
 
