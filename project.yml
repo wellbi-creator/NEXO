@@ -49,6 +49,7 @@ targets:
       path: ios/Resources/Info.plist
       properties:
         UILaunchStoryboardName: LaunchScreen
+        NSMicrophoneUsageDescription: "NEXO использует микрофон для записи голосовых сообщений."
         GIDClientID: "1078443945780-pd2dccra5has5kd1udmildd9co3dj74j.apps.googleusercontent.com"
         GIDServerClientID: "1078443945780-3e9o12876idhec1lbkhhrd1eba3kfsft.apps.googleusercontent.com"
         CFBundleURLTypes:
