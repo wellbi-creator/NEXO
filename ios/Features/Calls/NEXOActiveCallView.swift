@@ -50,7 +50,7 @@ final class NEXOCallCoordinator: ObservableObject {
         guard call == nil else { return }
         errorMessage = nil
         do {
-            let userID = try await service.currentUserID()
+            let userID = try await supabase.auth.session.user.id
             currentUserID = userID
             let callID = try await service.startCall(conversationID: conversationID, type: "audio")
             let record = try await service.loadCall(id: callID)
@@ -74,7 +74,7 @@ final class NEXOCallCoordinator: ObservableObject {
             self.call = refreshed
             isIncoming = false
             statusText = "Вызов принят · соединяемся…"
-            let userID = try await service.currentUserID()
+            let userID = try await supabase.auth.session.user.id
             currentUserID = userID
             try await startMedia(for: refreshed, userID: userID)
         } catch {
@@ -110,7 +110,7 @@ final class NEXOCallCoordinator: ObservableObject {
 
     private func refreshLatestCall() async {
         do {
-            let userID = try await service.currentUserID()
+            let userID = try await supabase.auth.session.user.id
             currentUserID = userID
             let latest: [NEXOCallRecord] = try await supabase
                 .from("call_sessions")
