@@ -139,7 +139,7 @@ struct NEXOActivityHomeView: View {
                                     }
                                     .padding(13)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 19))
+                                    .nexoGlassSurface(cornerRadius: 21)
                                 }
                             }
                             .padding(.horizontal, 18)
