@@ -204,6 +204,7 @@ struct NEXOChatRoomView: View {
     @State private var displayedTitle: String
     @State private var isGroupInfoPresented = false
     @StateObject private var viewModel: NEXOChatRoomViewModel
+    @StateObject private var callCoordinator: NEXOCallCoordinator
     @StateObject private var voiceRecorder = NEXOVoiceRecorder()
     @State private var draft = ""
     @State private var photoPickerItem: PhotosPickerItem?
@@ -214,6 +215,7 @@ struct NEXOChatRoomView: View {
         self.isGroup = isGroup
         _displayedTitle = State(initialValue: title)
         _viewModel = StateObject(wrappedValue: NEXOChatRoomViewModel(conversationID: conversationID, isGroup: isGroup))
+        _callCoordinator = StateObject(wrappedValue: NEXOCallCoordinator(conversationID: conversationID, conversationTitle: title))
     }
 
     var body: some View {
@@ -244,6 +246,19 @@ struct NEXOChatRoomView: View {
                             .foregroundStyle(viewModel.peerIsTyping ? Color.nexoPurple : .white.opacity(0.45))
                     }
                     Spacer()
+                    if !isGroup {
+                        Button {
+                            Task { await callCoordinator.startOutgoingCall() }
+                        } label: {
+                            Image(systemName: "phone.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 40, height: 40)
+                                .background(Color.nexoPurple.opacity(0.82), in: Circle())
+                        }
+                        .disabled(callCoordinator.call != nil)
+                        .accessibilityLabel("Позвонить")
+                    }
                     if isGroup {
                         Button {
                             isGroupInfoPresented = true
@@ -394,6 +409,12 @@ struct NEXOChatRoomView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $callCoordinator.isCallPresented) {
+            NEXOActiveCallView(coordinator: callCoordinator, contactName: title)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .interactiveDismissDisabled(callCoordinator.call != nil)
+        }
         .sheet(isPresented: $isGroupInfoPresented) {
             NEXOGroupManagementView(
                 conversationID: viewModel.conversationID,
@@ -410,6 +431,7 @@ struct NEXOChatRoomView: View {
             await viewModel.observeMessages()
         }
         .task { await viewModel.observeTyping() }
+        .task { await callCoordinator.observeCalls() }
         .task { await viewModel.observeReadMarkers() }
         .onChange(of: photoPickerItem) { _, item in
             guard let item else { return }
