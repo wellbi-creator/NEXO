@@ -43,7 +43,7 @@ struct NEXOActivityHomeView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.nexoObsidian.ignoresSafeArea()
+                NEXOAtmosphereBackground()
 
                 VStack(spacing: 0) {
                     HStack(alignment: .bottom) {
