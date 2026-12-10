@@ -114,7 +114,7 @@ enum NEXOVoiceRecorderError: LocalizedError {
     }
 }
 
-private struct NEXOVoiceMessagePlayer: View {
+struct NEXOVoiceMessagePlayer: View {
     let path: String
     let title: String
     let isMine: Bool
