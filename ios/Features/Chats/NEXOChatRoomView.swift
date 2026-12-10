@@ -1,6 +1,8 @@
 import Combine
 import Foundation
+import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 @preconcurrency import Supabase
 
 @MainActor
@@ -8,6 +10,7 @@ final class NEXOChatRoomViewModel: ObservableObject {
     @Published private(set) var messages: [NEXOMessage] = []
     @Published private(set) var currentUserID: UUID?
     @Published private(set) var isSending = false
+    @Published private(set) var isUploadingAttachment = false
     @Published private(set) var peerIsTyping = false
     @Published private(set) var peerReadAt: Date?
     @Published var errorMessage: String?
@@ -63,6 +66,24 @@ final class NEXOChatRoomViewModel: ObservableObject {
             try await service.setTyping(value, conversationID: conversationID)
         } catch {
             // Typing is best-effort and must never block sending messages.
+        }
+    }
+
+    func sendAttachment(data: Data, fileName: String, mimeType: String) async {
+        guard !isUploadingAttachment else { return }
+        isUploadingAttachment = true
+        errorMessage = nil
+        defer { isUploadingAttachment = false }
+        do {
+            try await service.sendAttachment(
+                data: data,
+                fileName: fileName,
+                mimeType: mimeType,
+                conversationID: conversationID
+            )
+            messages = try await service.loadMessages(conversationID: conversationID)
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -147,6 +168,8 @@ struct NEXOChatRoomView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: NEXOChatRoomViewModel
     @State private var draft = ""
+    @State private var photoPickerItem: PhotosPickerItem?
+    @State private var isFileImporterPresented = false
 
     init(conversationID: UUID, title: String) {
         self.title = title
@@ -212,7 +235,29 @@ struct NEXOChatRoomView: View {
                         .padding(.bottom, 6)
                 }
 
-                HStack(alignment: .bottom, spacing: 10) {
+                VStack(spacing: 0) {
+                    HStack(alignment: .bottom, spacing: 8) {
+                    Menu {
+                        PhotosPicker(
+                            selection: $photoPickerItem,
+                            matching: .any(of: [.images, .videos])
+                        ) {
+                            Label("Фото или видео", systemImage: "photo.on.rectangle")
+                        }
+                        Button {
+                            isFileImporterPresented = true
+                        } label: {
+                            Label("Документ или файл", systemImage: "doc")
+                        }
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 42, height: 46)
+                            .background(.white.opacity(0.08), in: Circle())
+                    }
+                    .disabled(viewModel.isUploadingAttachment)
+
                     TextField("Сообщение…", text: $draft, axis: .vertical)
                         .lineLimit(1...5)
                         .textInputAutocapitalization(.sentences)
@@ -240,6 +285,18 @@ struct NEXOChatRoomView: View {
                     .frame(width: 46, height: 46)
                     .background(Color.nexoPlatinum, in: Circle())
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isSending)
+                    }
+                    if viewModel.isUploadingAttachment {
+                        HStack(spacing: 8) {
+                        ProgressView().tint(Color.nexoPurple)
+                        Text("Отправляем файл…")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.white.opacity(0.6))
+                        Spacer()
+                    }
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, 8)
+                    }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
@@ -253,8 +310,54 @@ struct NEXOChatRoomView: View {
         }
         .task { await viewModel.observeTyping() }
         .task { await viewModel.observeReadMarkers() }
+        .onChange(of: photoPickerItem) { _, item in
+            guard let item else { return }
+            Task { await importPhotoOrVideo(item) }
+        }
+        .fileImporter(
+            isPresented: $isFileImporterPresented,
+            allowedContentTypes: [.image, .movie, .pdf, .plainText, .data],
+            allowsMultipleSelection: false
+        ) { result in
+            Task { await importDocument(result) }
+        }
         .onDisappear {
             Task { await viewModel.stopTyping() }
+        }
+    }
+
+    private func importPhotoOrVideo(_ item: PhotosPickerItem) async {
+        defer { photoPickerItem = nil }
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self) else { return }
+            let type = item.supportedContentTypes.first ?? .image
+            let mime = type.preferredMIMEType ?? "application/octet-stream"
+            let ext = type.preferredFilenameExtension ?? "dat"
+            await viewModel.sendAttachment(
+                data: data,
+                fileName: "NEXO-\(UUID().uuidString.prefix(8)).\(ext)",
+                mimeType: mime
+            )
+        } catch {
+            viewModel.errorMessage = "Не удалось прочитать выбранный файл."
+        }
+    }
+
+    private func importDocument(_ result: Result<[URL], Error>) async {
+        do {
+            guard let url = try result.get().first else { return }
+            let didAccess = url.startAccessingSecurityScopedResource()
+            defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
+            let data = try Data(contentsOf: url)
+            let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType
+                ?? "application/octet-stream"
+            await viewModel.sendAttachment(
+                data: data,
+                fileName: url.lastPathComponent,
+                mimeType: mime
+            )
+        } catch {
+            viewModel.errorMessage = "Не удалось открыть выбранный файл."
         }
     }
 
@@ -268,10 +371,31 @@ struct NEXOChatRoomView: View {
         HStack {
             if isMine { Spacer(minLength: 48) }
             VStack(alignment: .trailing, spacing: 5) {
-                Text(message.content)
-                    .font(.system(size: 15))
-                    .foregroundStyle(isMine ? .black : .white)
+                if let path = message.attachmentPath {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label(
+                            message.attachmentFileName ?? message.content,
+                            systemImage: (message.attachmentMimeType ?? "").hasPrefix("image/")
+                                ? "photo"
+                                : ((message.attachmentMimeType ?? "").hasPrefix("video/")
+                                    ? "video"
+                                    : "doc.text")
+                        )
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(isMine ? .black : .white)
+                        AttachmentDownloadButton(
+                            path: path,
+                            fileName: message.attachmentFileName ?? message.content,
+                            isMine: isMine
+                        )
+                    }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Text(message.content)
+                        .font(.system(size: 15))
+                        .foregroundStyle(isMine ? .black : .white)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 HStack(spacing: 5) {
                     Text(message.createdAt, style: .time)
                         .font(.system(size: 10, weight: .medium))
@@ -291,6 +415,59 @@ struct NEXOChatRoomView: View {
             )
             .frame(maxWidth: 290, alignment: isMine ? .trailing : .leading)
             if !isMine { Spacer(minLength: 48) }
+        }
+    }
+}
+
+
+private struct AttachmentDownloadButton: View {
+    let path: String
+    let fileName: String
+    let isMine: Bool
+    @State private var shareURL: URL?
+    @State private var isLoading = false
+    private let service = NEXOMessagingService()
+
+    var body: some View {
+        Group {
+            if let shareURL {
+                ShareLink(item: shareURL) {
+                    Label("Открыть или поделиться", systemImage: "square.and.arrow.up")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(isMine ? .black.opacity(0.7) : Color.nexoPurple)
+                }
+            } else {
+                Button {
+                    Task { await download() }
+                } label: {
+                    HStack(spacing: 5) {
+                        if isLoading {
+                            ProgressView().scaleEffect(0.7)
+                        } else {
+                            Image(systemName: "arrow.down.circle")
+                        }
+                        Text("Скачать файл")
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(isMine ? .black.opacity(0.7) : Color.nexoPurple)
+                }
+                .disabled(isLoading)
+            }
+        }
+    }
+
+    private func download() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let data = try await service.downloadAttachment(path: path)
+            let safeName = URL(fileURLWithPath: fileName).lastPathComponent
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("\(UUID().uuidString)-\(safeName)")
+            try data.write(to: url, options: .atomic)
+            shareURL = url
+        } catch {
+            shareURL = nil
         }
     }
 }
