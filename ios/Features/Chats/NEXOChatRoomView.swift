@@ -87,6 +87,27 @@ final class NEXOChatRoomViewModel: ObservableObject {
         }
     }
 
+    func sendVoiceMessage(data: Data, duration: TimeInterval) async {
+        guard !isUploadingAttachment else { return }
+        isUploadingAttachment = true
+        errorMessage = nil
+        defer { isUploadingAttachment = false }
+        let seconds = max(1, Int(duration.rounded()))
+        let label = String(format: "%d:%02d", seconds / 60, seconds % 60)
+        do {
+            try await service.sendAttachment(
+                data: data,
+                fileName: "NEXO-voice-\(UUID().uuidString).m4a",
+                mimeType: "audio/mp4",
+                conversationID: conversationID,
+                messageContent: "Голосовое сообщение · \(label)"
+            )
+            messages = try await service.loadMessages(conversationID: conversationID)
+        } catch {
+            errorMessage = "Не удалось отправить голосовое сообщение. Попробуй ещё раз."
+        }
+    }
+
     func send(_ text: String) async {
         guard !isSending else { return }
         isSending = true
@@ -167,6 +188,7 @@ struct NEXOChatRoomView: View {
 
     @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: NEXOChatRoomViewModel
+    @StateObject private var voiceRecorder = NEXOVoiceRecorder()
     @State private var draft = ""
     @State private var photoPickerItem: PhotosPickerItem?
     @State private var isFileImporterPresented = false
@@ -236,6 +258,23 @@ struct NEXOChatRoomView: View {
                 }
 
                 VStack(spacing: 0) {
+                    if voiceRecorder.isRecording {
+                        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                            HStack(spacing: 8) {
+                                Circle().fill(.red).frame(width: 7, height: 7)
+                                Text("Запись голосового · \(Self.voiceTime(voiceRecorder.elapsed))")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(.white.opacity(0.82))
+                                Spacer()
+                                Text("Нажми ■ для отправки")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.white.opacity(0.45))
+                            }
+                            .padding(.horizontal, 18)
+                            .padding(.top, 8)
+                            .padding(.bottom, 4)
+                        }
+                    }
                     HStack(alignment: .bottom, spacing: 8) {
                     Menu {
                         PhotosPicker(
@@ -269,22 +308,40 @@ struct NEXOChatRoomView: View {
                             viewModel.draftDidChange(value)
                         }
 
-                    Button {
-                        let outgoing = draft
-                        draft = ""
-                        Task { await viewModel.send(outgoing) }
-                    } label: {
-                        if viewModel.isSending {
-                            ProgressView().tint(.black)
-                        } else {
-                            Image(systemName: "arrow.up")
-                                .font(.system(size: 17, weight: .bold))
+                    if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Button {
+                            toggleVoiceRecording()
+                        } label: {
+                            Image(systemName: voiceRecorder.isRecording ? "stop.fill" : "mic.fill")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 46, height: 46)
+                                .background(
+                                    voiceRecorder.isRecording ? Color.red.opacity(0.9) : Color.nexoPurple,
+                                    in: Circle()
+                                )
                         }
+                        .buttonStyle(.plain)
+                        .disabled(viewModel.isUploadingAttachment)
+                        .accessibilityLabel(voiceRecorder.isRecording ? "Остановить и отправить запись" : "Записать голосовое сообщение")
+                    } else {
+                        Button {
+                            let outgoing = draft
+                            draft = ""
+                            Task { await viewModel.send(outgoing) }
+                        } label: {
+                            if viewModel.isSending {
+                                ProgressView().tint(.black)
+                            } else {
+                                Image(systemName: "arrow.up")
+                                    .font(.system(size: 17, weight: .bold))
+                            }
+                        }
+                        .foregroundStyle(.black)
+                        .frame(width: 46, height: 46)
+                        .background(Color.nexoPlatinum, in: Circle())
+                        .disabled(viewModel.isSending)
                     }
-                    .foregroundStyle(.black)
-                    .frame(width: 46, height: 46)
-                    .background(Color.nexoPlatinum, in: Circle())
-                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isSending)
                     }
                     if viewModel.isUploadingAttachment {
                         HStack(spacing: 8) {
@@ -322,8 +379,38 @@ struct NEXOChatRoomView: View {
             Task { await importDocument(result) }
         }
         .onDisappear {
-            Task { await viewModel.stopTyping() }
+            Task {
+                await viewModel.stopTyping()
+                voiceRecorder.cancel()
+            }
         }
+    }
+
+    private func toggleVoiceRecording() {
+        Task {
+            if voiceRecorder.isRecording {
+                do {
+                    let recording = try voiceRecorder.stop()
+                    await viewModel.sendVoiceMessage(
+                        data: recording.data,
+                        duration: recording.duration
+                    )
+                } catch {
+                    viewModel.errorMessage = error.localizedDescription
+                }
+            } else {
+                do {
+                    try await voiceRecorder.start()
+                } catch {
+                    viewModel.errorMessage = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private static func voiceTime(_ value: TimeInterval) -> String {
+        let seconds = max(0, Int(value))
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
     private func importPhotoOrVideo(_ item: PhotosPickerItem) async {
@@ -372,24 +459,32 @@ struct NEXOChatRoomView: View {
             if isMine { Spacer(minLength: 48) }
             VStack(alignment: .trailing, spacing: 5) {
                 if let path = message.attachmentPath {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label(
-                            message.attachmentFileName ?? message.content,
-                            systemImage: (message.attachmentMimeType ?? "").hasPrefix("image/")
-                                ? "photo"
-                                : ((message.attachmentMimeType ?? "").hasPrefix("video/")
-                                    ? "video"
-                                    : "doc.text")
-                        )
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(isMine ? .black : .white)
-                        AttachmentDownloadButton(
+                    if (message.attachmentMimeType ?? "").hasPrefix("audio/") {
+                        NEXOVoiceMessagePlayer(
                             path: path,
-                            fileName: message.attachmentFileName ?? message.content,
+                            title: message.content,
                             isMine: isMine
                         )
+                    } else {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label(
+                                message.attachmentFileName ?? message.content,
+                                systemImage: (message.attachmentMimeType ?? "").hasPrefix("image/")
+                                    ? "photo"
+                                    : ((message.attachmentMimeType ?? "").hasPrefix("video/")
+                                        ? "video"
+                                        : "doc.text")
+                            )
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(isMine ? .black : .white)
+                            AttachmentDownloadButton(
+                                path: path,
+                                fileName: message.attachmentFileName ?? message.content,
+                                isMine: isMine
+                            )
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     Text(message.content)
                         .font(.system(size: 15))

@@ -325,7 +325,8 @@ final class NEXOMessagingService {
         data: Data,
         fileName: String,
         mimeType: String,
-        conversationID: UUID
+        conversationID: UUID,
+        messageContent: String? = nil
     ) async throws {
         guard !data.isEmpty, data.count <= 25 * 1024 * 1024 else {
             throw NEXOAttachmentError.fileTooLarge
@@ -349,7 +350,7 @@ final class NEXOMessagingService {
             NEXOMessageInsert(
                 conversationID: conversationID,
                 senderID: user.id,
-                content: safeName,
+                content: messageContent ?? safeName,
                 attachmentPath: path,
                 attachmentMimeType: mimeType,
                 attachmentFileName: safeName,
