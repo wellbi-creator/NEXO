@@ -122,7 +122,7 @@ struct ProfileHomeView: View {
 
     var body: some View {
         ZStack {
-            Color.nexoObsidian.ignoresSafeArea()
+            NEXOAtmosphereBackground()
 
             ScrollView {
                 VStack(spacing: 22) {
@@ -188,11 +188,7 @@ struct ProfileHomeView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 28)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 30, style: .continuous)
-                            .stroke(.white.opacity(0.12), lineWidth: 1)
-                    }
+                    .nexoGlassSurface(cornerRadius: 30)
 
                     VStack(alignment: .leading, spacing: 14) {
                         Text("АККАУНТ")
@@ -216,7 +212,7 @@ struct ProfileHomeView: View {
                     }
                     .padding(20)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .nexoGlassSurface(cornerRadius: 24)
 
                     if profileViewModel.isLoading {
                         ProgressView()
