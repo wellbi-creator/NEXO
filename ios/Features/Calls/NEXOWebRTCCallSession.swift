@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 @preconcurrency import WebRTC
 
@@ -14,6 +15,7 @@ final class NEXOWebRTCCallSession: NSObject {
     private let signaling = NEXOCallSignalingService()
 
     private var peerConnection: RTCPeerConnection?
+    private var localAudioTrack: RTCAudioTrack?
     private var signalTask: Task<Void, Never>?
     private var pendingRemoteCandidates: [RTCIceCandidate] = []
     private var hasRemoteDescription = false
@@ -38,10 +40,18 @@ final class NEXOWebRTCCallSession: NSObject {
     /// answer or candidate cannot be lost during subscription setup.
     func start() async throws {
         guard peerConnection == nil else { return }
+        try await requestMicrophonePermission()
+        try engine.configureAudioSession()
         peerConnection = try engine.makePeerConnection(
             iceServerURLs: iceServerURLs,
             delegate: self
         )
+        guard let peerConnection else {
+            throw NEXOWebRTCError.peerConnectionCreationFailed
+        }
+        let audioTrack = engine.makeAudioTrack()
+        peerConnection.add(audioTrack, streamIds: ["nexo-audio"])
+        localAudioTrack = audioTrack
 
         signalTask = Task { [weak self] in
             guard let self else { return }
@@ -55,13 +65,30 @@ final class NEXOWebRTCCallSession: NSObject {
         }
     }
 
+    func setMicrophoneEnabled(_ enabled: Bool) {
+        localAudioTrack?.isEnabled = enabled
+    }
+
     func close() {
+        localAudioTrack?.isEnabled = false
+        localAudioTrack = nil
         signalTask?.cancel()
         signalTask = nil
         peerConnection?.close()
         peerConnection = nil
         pendingRemoteCandidates.removeAll()
         hasRemoteDescription = false
+    }
+
+    private func requestMicrophonePermission() async throws {
+        let granted = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            AVAudioSession.sharedInstance().requestRecordPermission { granted in
+                continuation.resume(returning: granted)
+            }
+        }
+        guard granted else {
+            throw NEXOWebRTCCallError.microphonePermissionDenied
+        }
     }
 
     private func createAndSendOffer() async throws {
@@ -245,6 +272,7 @@ enum NEXOWebRTCCallError: LocalizedError {
     case notParticipant
     case sessionNotStarted
     case missingSessionDescription
+    case microphonePermissionDenied
 
     var errorDescription: String? {
         switch self {
@@ -254,6 +282,8 @@ enum NEXOWebRTCCallError: LocalizedError {
             return "WebRTC-сессия ещё не запущена."
         case .missingSessionDescription:
             return "WebRTC не создал описание соединения."
+        case .microphonePermissionDenied:
+            return "Разреши NEXO доступ к микрофону в настройках iPhone."
         }
     }
 }
