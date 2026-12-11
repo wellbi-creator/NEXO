@@ -119,6 +119,7 @@ struct ProfileHomeView: View {
     @ObservedObject var authViewModel: AuthViewModel
     @StateObject private var profileViewModel = ProfileViewModel()
     @State private var isEditorPresented = false
+    @State private var isSettingsPresented = false
 
     private var displayName: String {
         profileViewModel.profile?.displayName ?? "Твой профиль"
@@ -163,6 +164,22 @@ struct ProfileHomeView: View {
                 .presentationCornerRadius(30)
                 .preferredColorScheme(.dark)
         }
+        .sheet(isPresented: $isSettingsPresented) {
+            NEXOSettingsHomeView(
+                email: authViewModel.email,
+                onEditProfile: {
+                    isSettingsPresented = false
+                    isEditorPresented = true
+                },
+                onSignOut: {
+                    Task { await authViewModel.signOut() }
+                }
+            )
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(30)
+            .preferredColorScheme(.dark)
+        }
     }
 
     private var header: some View {
@@ -180,15 +197,15 @@ struct ProfileHomeView: View {
             Spacer()
 
             Button {
-                isEditorPresented = true
+                isSettingsPresented = true
             } label: {
-                Image(systemName: "slider.horizontal.3")
+                Image(systemName: "gearshape.fill")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
                     .nexoGlassCircle(size: 46)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Редактировать профиль")
+            .accessibilityLabel("Настройки")
         }
     }
 
