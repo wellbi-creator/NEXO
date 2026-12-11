@@ -1,0 +1,189 @@
+import SwiftUI
+
+private enum NEXOSettingsDestination: String, Hashable {
+    case privacy
+    case about
+}
+
+struct NEXOSettingsHomeView: View {
+    let email: String?
+    let onEditProfile: () -> Void
+    let onSignOut: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var path: [NEXOSettingsDestination] = []
+    @State private var isSignOutConfirmationPresented = false
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            ZStack {
+                NEXOAtmosphereBackground()
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 22) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("NEXO").font(.system(size: 10, weight: .semibold)).tracking(3.5).foregroundStyle(.white.opacity(0.42))
+                            Text("Настройки").font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                        }
+                        .padding(.top, 14)
+                        accountCard
+                        VStack(alignment: .leading, spacing: 10) {
+                            sectionLabel("АККАУНТ")
+                            settingsRow(title: "Данные профиля", subtitle: "Имя, username и описание", symbol: "person.crop.circle", tint: Color.nexoPurple) {
+                                dismiss()
+                                onEditProfile()
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: 10) {
+                            sectionLabel("КОНФИДЕНЦИАЛЬНОСТЬ")
+                            NavigationLink(value: NEXOSettingsDestination.privacy) {
+                                settingsRowContent(title: "Конфиденциальность и безопасность", subtitle: "Как защищаются данные и переписки", symbol: "lock.shield", tint: Color.nexoPurple)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        VStack(alignment: .leading, spacing: 10) {
+                            sectionLabel("ПРИЛОЖЕНИЕ")
+                            NavigationLink(value: NEXOSettingsDestination.about) {
+                                settingsRowContent(title: "О NEXO", subtitle: "Информация о приложении", symbol: "circle.hexagongrid", tint: Color.white.opacity(0.82))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Button { isSignOutConfirmationPresented = true } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 15, weight: .semibold))
+                                Text("Выйти из аккаунта").font(.system(size: 14, weight: .semibold))
+                                Spacer()
+                            }
+                            .foregroundStyle(Color.red.opacity(0.9))
+                            .padding(17)
+                            .nexoGlassSurface(cornerRadius: 19)
+                        }
+                        .buttonStyle(.plain)
+                        Text("NEXO · Твоё пространство. Твои связи.")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.28))
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 2)
+                            .padding(.bottom, 24)
+                    }
+                    .padding(.horizontal, 20)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Готово") { dismiss() }.font(.system(size: 14, weight: .semibold)).foregroundStyle(.white.opacity(0.82))
+                }
+            }
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .navigationDestination(for: NEXOSettingsDestination.self) { destination in
+                switch destination {
+                case .privacy: NEXOPrivacySettingsView()
+                case .about: NEXOAboutView()
+                }
+            }
+            .confirmationDialog("Выйти из NEXO?", isPresented: $isSignOutConfirmationPresented, titleVisibility: .visible) {
+                Button("Выйти", role: .destructive) {
+                    dismiss()
+                    onSignOut()
+                }
+                Button("Отмена", role: .cancel) {}
+            } message: {
+                Text("Чтобы вернуться, потребуется снова войти в аккаунт.")
+            }
+        }
+        .tint(Color.nexoPurple)
+    }
+
+    private var accountCard: some View {
+        HStack(spacing: 13) {
+            Image(systemName: "person.crop.circle.fill")
+                .font(.system(size: 43, weight: .ultraLight))
+                .foregroundStyle(LinearGradient(colors: [.white, Color.nexoSilver.opacity(0.5)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 54, height: 54)
+                .background(.white.opacity(0.06), in: Circle())
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Твой аккаунт").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                Text(email ?? "Аккаунт NEXO").font(.system(size: 12)).foregroundStyle(.white.opacity(0.48)).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "checkmark.seal.fill").font(.system(size: 17)).foregroundStyle(Color.nexoPurple)
+        }
+        .padding(17)
+        .nexoGlassSurface(cornerRadius: 22)
+    }
+
+    private func sectionLabel(_ title: String) -> some View {
+        Text(title).font(.system(size: 10, weight: .bold)).tracking(2).foregroundStyle(.white.opacity(0.38)).padding(.horizontal, 3)
+    }
+
+    private func settingsRow(title: String, subtitle: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            settingsRowContent(title: title, subtitle: subtitle, symbol: symbol, tint: tint)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func settingsRowContent(title: String, subtitle: String, symbol: String, tint: Color) -> some View {
+        HStack(spacing: 13) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(tint)
+                .frame(width: 42, height: 42).background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).multilineTextAlignment(.leading)
+                Text(subtitle).font(.system(size: 11)).foregroundStyle(.white.opacity(0.43)).multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.3))
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .nexoGlassSurface(cornerRadius: 19)
+        .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+    }
+}
+
+private struct NEXOPrivacySettingsView: View {
+    var body: some View {
+        ZStack {
+            NEXOAtmosphereBackground()
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 17) {
+                    Text("КОНФИДЕНЦИАЛЬНОСТЬ").font(.system(size: 10, weight: .bold)).tracking(2.2).foregroundStyle(.white.opacity(0.4)).padding(.top, 18)
+                    privacyCard(symbol: "lock.shield.fill", title: "Защита аккаунта", detail: "Доступ к профилю, контактам и чатам ограничивается правилами доступа на сервере. Данные профиля доступны владельцу аккаунта и в предусмотренных приложением сценариях.")
+                    privacyCard(symbol: "person.2.fill", title: "Доступ к перепискам", detail: "Сообщения и вложения хранятся в инфраструктуре NEXO. Доступ к материалам чата ограничивается участниками соответствующего разговора.")
+                    privacyCard(symbol: "key.fill", title: "Сквозное шифрование", detail: "Сквозное шифрование (E2EE) пока не реализовано. Поэтому не отправляй через NEXO пароли, финансовые данные и другую особо чувствительную информацию.")
+                    Text("Мы будем расширять этот раздел по мере появления дополнительных настроек приватности и внедрения проверенных механизмов шифрования.")
+                        .font(.system(size: 12)).foregroundStyle(.white.opacity(0.42)).lineSpacing(4).padding(.horizontal, 3).padding(.bottom, 24)
+                }
+                .padding(.horizontal, 20)
+            }
+        }
+        .navigationTitle("Безопасность").navigationBarTitleDisplayMode(.inline).toolbarBackground(.hidden, for: .navigationBar)
+    }
+
+    private func privacyCard(symbol: String, title: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(title, systemImage: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+            Text(detail).font(.system(size: 12)).foregroundStyle(.white.opacity(0.57)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(17).nexoGlassSurface(cornerRadius: 20)
+    }
+}
+
+private struct NEXOAboutView: View {
+    var body: some View {
+        ZStack {
+            NEXOAtmosphereBackground()
+            VStack(spacing: 16) {
+                Spacer()
+                Image(systemName: "circle.hexagongrid.fill")
+                    .font(.system(size: 52, weight: .ultraLight))
+                    .foregroundStyle(LinearGradient(colors: [.white, Color.nexoSilver.opacity(0.52)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .shadow(color: Color.nexoPurple.opacity(0.2), radius: 22)
+                Text("NEXO").font(.system(size: 27, weight: .semibold, design: .rounded)).tracking(6).foregroundStyle(.white)
+                Text("Твоё пространство. Твои связи.").font(.system(size: 13)).foregroundStyle(.white.opacity(0.5))
+                Text("iPhone · iOS 17 и новее").font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.32))
+                Spacer()
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .navigationTitle("О приложении").navigationBarTitleDisplayMode(.inline).toolbarBackground(.hidden, for: .navigationBar)
+    }
+}
