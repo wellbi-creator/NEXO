@@ -192,6 +192,16 @@ struct ChatsHomeView: View {
     @StateObject private var viewModel = NEXOChatsHomeViewModel()
     @State private var isNewChatPresented = false
     @State private var isNewGroupPresented = false
+    @State private var searchText = ""
+
+    private var filteredConversations: [NEXOConversationSummary] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return viewModel.conversations }
+        return viewModel.conversations.filter { conversation in
+            conversation.title.localizedCaseInsensitiveContains(query)
+                || (conversation.lastMessage?.localizedCaseInsensitiveContains(query) ?? false)
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -237,6 +247,33 @@ struct ChatsHomeView: View {
                     }
                     .padding(.horizontal, 22)
                     .padding(.top, 14)
+
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.48))
+                        TextField("Поиск по чатам", text: $searchText)
+                            .font(.system(size: 15))
+                            .foregroundStyle(.white)
+                            .tint(Color.nexoPurple)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        if !searchText.isEmpty {
+                            Button {
+                                searchText = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.white.opacity(0.48))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Очистить поиск")
+                        }
+                    }
+                    .padding(.horizontal, 15)
+                    .frame(height: 48)
+                    .nexoGlassSurface(cornerRadius: 17)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 18)
 
                     if viewModel.isLoading && viewModel.conversations.isEmpty {
                         Spacer()
@@ -299,7 +336,15 @@ struct ChatsHomeView: View {
                     } else {
                         ScrollView {
                             LazyVStack(spacing: 9) {
-                                ForEach(viewModel.conversations) { conversation in
+                                if filteredConversations.isEmpty {
+                                    Text("Ничего не найдено")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundStyle(.white.opacity(0.48))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.top, 34)
+                                }
+
+                                ForEach(filteredConversations) { conversation in
                                     Button {
                                         if conversation.isGroup {
                                             onOpenGroup(conversation.id, conversation.title)
