@@ -198,7 +198,7 @@ struct ContactsHomeView: View {
                             HStack(alignment: .firstTextBaseline) {
                                 sectionTitle("Мои контакты")
                                 Spacer()
-                                Text("\\(viewModel.contacts.count)")
+                                Text("\(viewModel.contacts.count)")
                                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                                     .monospacedDigit()
                                     .foregroundStyle(.white.opacity(0.48))
@@ -237,9 +237,18 @@ struct ContactsHomeView: View {
                                     .padding(18)
                                     .nexoGlassSurface(cornerRadius: 19)
                             } else {
+                                if filteredContacts.isEmpty {
+                                    Text("Контакты не найдены")
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(.white.opacity(0.48))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 22)
+                                        .nexoGlassSurface(cornerRadius: 18)
+                                }
+
                                 ForEach(filteredContacts) { profile in
                                     HStack(spacing: 12) {
-                                        avatar
+                                        avatar(for: profile)
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(profile.displayName)
                                                 .font(.system(size: 15, weight: .semibold))
@@ -297,7 +306,7 @@ struct ContactsHomeView: View {
         let initials = profile.displayName
             .split(whereSeparator: { $0.isWhitespace })
             .prefix(2)
-            .compactMap(\\.first)
+            .compactMap(\.first)
             .map(String.init)
             .joined()
             .uppercased()
