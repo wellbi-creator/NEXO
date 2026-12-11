@@ -1,4 +1,5 @@
 import SwiftUI
+@preconcurrency import Supabase
 
 private enum NEXOSettingsDestination: String, Hashable {
     case privacy
