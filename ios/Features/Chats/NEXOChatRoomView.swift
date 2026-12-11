@@ -220,7 +220,7 @@ struct NEXOChatRoomView: View {
 
     var body: some View {
         ZStack {
-            Color.nexoObsidian.ignoresSafeArea()
+            NEXOAtmosphereBackground()
 
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
@@ -274,6 +274,10 @@ struct NEXOChatRoomView: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
+                .nexoGlassSurface(cornerRadius: 25)
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
+                .padding(.bottom, 10)
 
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -351,7 +355,7 @@ struct NEXOChatRoomView: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 15)
                         .padding(.vertical, 12)
-                        .background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 22))
+                        .background(.clear)
                         .onChange(of: draft) { _, value in
                             viewModel.draftDidChange(value)
                         }
@@ -391,6 +395,9 @@ struct NEXOChatRoomView: View {
                         .disabled(viewModel.isSending)
                     }
                     }
+                    .padding(8)
+                    .nexoGlassSurface(cornerRadius: 30)
+
                     if viewModel.isUploadingAttachment {
                         HStack(spacing: 8) {
                         ProgressView().tint(Color.nexoPurple)
@@ -403,9 +410,9 @@ struct NEXOChatRoomView: View {
                         .padding(.bottom, 8)
                     }
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 12)
                 .padding(.vertical, 10)
-                .background(.ultraThinMaterial)
+                .background(.clear)
             }
         }
         .preferredColorScheme(.dark)
@@ -576,10 +583,43 @@ struct NEXOChatRoomView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(
-                isMine ? Color.nexoPlatinum : Color.white.opacity(0.09),
-                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-            )
+            .background {
+                let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+                if isMine {
+                    shape.fill(
+                        LinearGradient(
+                            colors: [Color.nexoPlatinum, Color.nexoSilver],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                } else {
+                    shape.fill(.ultraThinMaterial)
+                    shape.fill(
+                        LinearGradient(
+                            colors: [.white.opacity(0.075), Color.nexoPurple.opacity(0.045), .clear],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                .white.opacity(isMine ? 0.62 : 0.22),
+                                .white.opacity(0.045),
+                                Color.nexoPurple.opacity(isMine ? 0.12 : 0.16)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.8
+                    )
+            }
+            .shadow(color: .black.opacity(0.16), radius: 12, x: 0, y: 5)
             .frame(maxWidth: 290, alignment: isMine ? .trailing : .leading)
             if !isMine { Spacer(minLength: 48) }
         }
