@@ -217,12 +217,7 @@ struct NEXOActiveCallView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color.nexoObsidian, Color.nexoPurple.opacity(0.26), Color.nexoObsidian],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            NEXOAtmosphereBackground()
 
             VStack(spacing: 0) {
                 HStack {
@@ -239,13 +234,39 @@ struct NEXOActiveCallView: View {
 
                 Spacer()
                 ZStack {
-                    Circle().fill(Color.nexoPurple.opacity(0.12)).frame(width: 174, height: 174)
-                    Circle().stroke(.white.opacity(0.12), lineWidth: 1).frame(width: 174, height: 174)
+                    Circle()
+                        .fill(Color.nexoPurple.opacity(0.18))
+                        .frame(width: 196, height: 196)
+                        .blur(radius: 24)
+                    Circle()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [.white.opacity(0.28), Color.nexoPurple.opacity(0.42), .white.opacity(0.06)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1
+                        )
+                        .frame(width: 174, height: 174)
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                        .overlay {
+                            Circle().fill(
+                                LinearGradient(
+                                    colors: [Color.nexoPurple.opacity(0.24), .white.opacity(0.035), .clear],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                        }
+                        .overlay {
+                            Circle().strokeBorder(.white.opacity(0.24), lineWidth: 0.9)
+                        }
+                        .frame(width: 132, height: 132)
+                        .shadow(color: Color.nexoPurple.opacity(0.2), radius: 22, x: 0, y: 8)
                     Image(systemName: "person.fill")
-                        .font(.system(size: 62, weight: .ultraLight))
-                        .foregroundStyle(.white.opacity(0.9))
-                        .frame(width: 126, height: 126)
-                        .background(.ultraThinMaterial, in: Circle())
+                        .font(.system(size: 56, weight: .ultraLight))
+                        .foregroundStyle(.white.opacity(0.92))
                 }
                 .padding(.bottom, 28)
 
@@ -309,8 +330,21 @@ struct NEXOActiveCallView: View {
                     .font(.system(size: 21, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 66, height: 66)
-                    .background(color, in: Circle())
-                    .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay {
+                        Circle().fill(color.opacity(0.76))
+                    }
+                    .overlay {
+                        Circle().strokeBorder(
+                            LinearGradient(
+                                colors: [.white.opacity(0.3), .white.opacity(0.06)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.9
+                        )
+                    }
+                    .shadow(color: color.opacity(0.2), radius: 14, x: 0, y: 6)
                 Text(title)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.white.opacity(0.7))
