@@ -161,7 +161,7 @@ struct ContactsHomeView: View {
                                 sectionTitle("Запросы")
                                 ForEach(viewModel.incomingRequests) { item in
                                     HStack(spacing: 12) {
-                                        avatar(for: profile)
+                                        avatar(for: item.profile)
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(item.profile.displayName)
                                                 .font(.system(size: 15, weight: .semibold))
