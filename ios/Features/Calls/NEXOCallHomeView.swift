@@ -27,6 +27,31 @@ final class NEXOCallHomeViewModel: ObservableObject {
         }
         return call.status == "missed" ? "Пропущенный звонок" : "Входящий"
     }
+
+    func statusTitle(for call: NEXOCallRecord) -> String {
+        switch call.status {
+        case "missed": return "Пропущен"
+        case "rejected": return "Отклонён"
+        case "cancelled": return "Отменён"
+        case "failed": return "Не состоялся"
+        case "ringing": return "Вызов"
+        case "accepted": return "Соединение"
+        case "ended": return "Завершён"
+        default: return "Звонок"
+        }
+    }
+
+    func duration(for call: NEXOCallRecord) -> String? {
+        guard let answeredAt = call.answeredAt, let endedAt = call.endedAt else { return nil }
+        let seconds = max(0, Int(endedAt.timeIntervalSince(answeredAt)))
+        let minutes = seconds / 60
+        let remainder = seconds % 60
+        return minutes > 0 ? "\\(minutes):" + String(format: "%02d", remainder) : "\\(seconds) сек."
+    }
+
+    func isMissed(_ call: NEXOCallRecord) -> Bool {
+        call.status == "missed" || call.status == "rejected" || call.status == "failed"
+    }
 }
 
 struct NEXOCallHomeView: View {
@@ -77,28 +102,63 @@ struct NEXOCallHomeView: View {
                         Spacer()
                     } else {
                         ScrollView {
-                            LazyVStack(spacing: 9) {
+                            LazyVStack(alignment: .leading, spacing: 11) {
+                                HStack {
+                                    Text("Недавние")
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(.white.opacity(0.9))
+                                    Spacer()
+                                    Text("\\(viewModel.calls.count)")
+                                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                        .foregroundStyle(.white.opacity(0.48))
+                                }
+                                .padding(.horizontal, 3)
+                                .padding(.bottom, 2)
                                 ForEach(viewModel.calls) { call in
                                     HStack(spacing: 13) {
-                                        Image(systemName: call.callType == "video" ? "video.fill" : "phone.fill")
-                                            .font(.system(size: 17, weight: .medium))
-                                            .foregroundStyle(call.status == "missed" ? .red.opacity(0.9) : Color.nexoPurple)
-                                            .frame(width: 46, height: 46)
-                                            .background(.white.opacity(0.07), in: Circle())
-                                        VStack(alignment: .leading, spacing: 4) {
+                                        ZStack(alignment: .bottomTrailing) {
+                                            Image(systemName: call.callType == "video" ? "video.fill" : "phone.fill")
+                                                .font(.system(size: 17, weight: .medium))
+                                                .foregroundStyle(viewModel.isMissed(call) ? Color.red.opacity(0.92) : Color.nexoPurple)
+                                                .frame(width: 48, height: 48)
+                                                .background(.white.opacity(0.075), in: Circle())
+                                            Image(systemName: call.callerID == currentUserID ? "arrow.up.right" : "arrow.down.left")
+                                                .font(.system(size: 8, weight: .bold))
+                                                .foregroundStyle(.white.opacity(0.9))
+                                                .frame(width: 17, height: 17)
+                                                .background(viewModel.isMissed(call) ? Color.red.opacity(0.9) : Color.nexoPurple, in: Circle())
+                                                .overlay(Circle().stroke(Color.nexoObsidian, lineWidth: 2))
+                                                .offset(x: 3, y: 3)
+                                        }
+                                        VStack(alignment: .leading, spacing: 5) {
                                             Text(viewModel.title(for: call, currentUserID: currentUserID))
                                                 .font(.system(size: 15, weight: .semibold))
                                                 .foregroundStyle(.white)
-                                            Text(call.callType == "video" ? "Видеозвонок" : "Аудиозвонок")
-                                                .font(.system(size: 12))
-                                                .foregroundStyle(.white.opacity(0.5))
+                                            HStack(spacing: 6) {
+                                                Text(call.callType == "video" ? "Видеозвонок" : "Аудиозвонок")
+                                                Text("·")
+                                                Text(viewModel.statusTitle(for: call))
+                                                    .foregroundStyle(viewModel.isMissed(call) ? Color.red.opacity(0.88) : Color.white.opacity(0.48))
+                                            }
+                                            .font(.system(size: 11, weight: .medium))
+                                            .foregroundStyle(.white.opacity(0.48))
                                         }
-                                        Spacer()
-                                        Text(call.createdAt, style: .time)
-                                            .font(.system(size: 11))
-                                            .foregroundStyle(.white.opacity(0.42))
+                                        Spacer(minLength: 4)
+                                        VStack(alignment: .trailing, spacing: 5) {
+                                            Text(call.createdAt, style: .time)
+                                                .font(.system(size: 12, weight: .medium, design: .rounded))
+                                                .monospacedDigit()
+                                                .foregroundStyle(.white.opacity(0.78))
+                                            if let duration = viewModel.duration(for: call) {
+                                                Text(duration)
+                                                    .font(.system(size: 10, weight: .medium, design: .rounded))
+                                                    .monospacedDigit()
+                                                    .foregroundStyle(.white.opacity(0.38))
+                                            }
+                                        }
                                     }
-                                    .padding(13)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 13)
                                     .nexoGlassSurface(cornerRadius: 21)
                                 }
                             }
