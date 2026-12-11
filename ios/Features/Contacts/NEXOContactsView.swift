@@ -69,11 +69,21 @@ struct ContactsHomeView: View {
     let onOpenConversation: (UUID, String) -> Void
 
     @StateObject private var viewModel = NEXOContactsViewModel()
+    @State private var contactSearchText = ""
+
+    private var filteredContacts: [NEXOProfile] {
+        let query = contactSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return viewModel.contacts }
+        return viewModel.contacts.filter {
+            $0.displayName.localizedCaseInsensitiveContains(query)
+                || ($0.username?.localizedCaseInsensitiveContains(query) ?? false)
+        }
+    }
 
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.nexoObsidian.ignoresSafeArea()
+                NEXOAtmosphereBackground()
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
@@ -88,9 +98,13 @@ struct ContactsHomeView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Добавить по username")
+                            HStack(spacing: 8) {
+                                Image(systemName: "person.badge.plus")
+                                    .foregroundStyle(Color.nexoPurple)
+                                Text("Добавить по username")
                                 .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(.white)
+                                    .foregroundStyle(.white)
+                            }
 
                             HStack(spacing: 10) {
                                 TextField("@username", text: $viewModel.username)
@@ -99,7 +113,11 @@ struct ContactsHomeView: View {
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 15)
                                     .frame(height: 48)
-                                    .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 15))
+                                    .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                            .strokeBorder(.white.opacity(0.11), lineWidth: 0.8)
+                                    }
 
                                 Button {
                                     Task { await viewModel.sendRequest() }
@@ -113,7 +131,11 @@ struct ContactsHomeView: View {
                                 }
                                 .foregroundStyle(.black)
                                 .frame(width: 48, height: 48)
-                                .background(Color.nexoPlatinum, in: RoundedRectangle(cornerRadius: 15))
+                                .background(
+                                    LinearGradient(colors: [Color.nexoPlatinum, Color.nexoSilver], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                    in: RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                )
+                                .shadow(color: Color.nexoPurple.opacity(0.2), radius: 12, x: 0, y: 5)
                                 .disabled(viewModel.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isSending)
                             }
 
@@ -139,7 +161,7 @@ struct ContactsHomeView: View {
                                 sectionTitle("Запросы")
                                 ForEach(viewModel.incomingRequests) { item in
                                     HStack(spacing: 12) {
-                                        avatar
+                                        avatar(for: item.profile)
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(item.profile.displayName)
                                                 .font(.system(size: 15, weight: .semibold))
@@ -167,24 +189,66 @@ struct ContactsHomeView: View {
                                         }
                                     }
                                     .padding(13)
-                                    .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 17))
+                                    .nexoGlassSurface(cornerRadius: 19)
                                 }
                             }
                         }
 
                         VStack(alignment: .leading, spacing: 12) {
-                            sectionTitle("Мои контакты")
+                            HStack(alignment: .firstTextBaseline) {
+                                sectionTitle("Мои контакты")
+                                Spacer()
+                                Text("\(viewModel.contacts.count)")
+                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.white.opacity(0.48))
+                            }
+
+                            if !viewModel.contacts.isEmpty {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "magnifyingglass")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundStyle(.white.opacity(0.42))
+                                    TextField("Найти контакт", text: $contactSearchText)
+                                        .font(.system(size: 14))
+                                        .foregroundStyle(.white)
+                                        .tint(Color.nexoPurple)
+                                        .textInputAutocapitalization(.never)
+                                        .autocorrectionDisabled()
+                                    if !contactSearchText.isEmpty {
+                                        Button { contactSearchText = "" } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .foregroundStyle(.white.opacity(0.45))
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel("Очистить поиск контактов")
+                                    }
+                                }
+                                .padding(.horizontal, 14)
+                                .frame(height: 44)
+                                .nexoGlassSurface(cornerRadius: 16)
+                            }
+
                             if viewModel.contacts.isEmpty {
                                 Text("Пока нет контактов. Добавь пользователя по username.")
                                     .font(.system(size: 14))
                                     .foregroundStyle(.white.opacity(0.48))
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(18)
-                                    .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 17))
+                                    .nexoGlassSurface(cornerRadius: 19)
                             } else {
-                                ForEach(viewModel.contacts) { profile in
+                                if filteredContacts.isEmpty {
+                                    Text("Контакты не найдены")
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(.white.opacity(0.48))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 22)
+                                        .nexoGlassSurface(cornerRadius: 18)
+                                }
+
+                                ForEach(filteredContacts) { profile in
                                     HStack(spacing: 12) {
-                                        avatar
+                                        avatar(for: profile)
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(profile.displayName)
                                                 .font(.system(size: 15, weight: .semibold))
@@ -201,15 +265,21 @@ struct ContactsHomeView: View {
                                                 }
                                             }
                                         } label: {
-                                            Image(systemName: "bubble.left")
+                                            Image(systemName: "bubble.left.fill")
+                                                .font(.system(size: 14, weight: .semibold))
                                                 .foregroundStyle(.white)
                                                 .frame(width: 40, height: 40)
-                                                .background(.white.opacity(0.09), in: Circle())
+                                                .background(
+                                                    LinearGradient(colors: [Color.nexoPurple.opacity(0.8), Color.nexoPurple.opacity(0.38)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                                    in: Circle()
+                                                )
+                                                .overlay { Circle().strokeBorder(.white.opacity(0.2), lineWidth: 0.8) }
+                                                .shadow(color: Color.nexoPurple.opacity(0.18), radius: 9, x: 0, y: 4)
                                         }
                                         .accessibilityLabel("Написать")
                                     }
                                     .padding(13)
-                                    .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 17))
+                                    .nexoGlassSurface(cornerRadius: 19)
                                 }
                             }
                         }
@@ -232,12 +302,29 @@ struct ContactsHomeView: View {
         }
     }
 
-    private var avatar: some View {
-        Image(systemName: "person.crop.circle.fill")
-            .font(.system(size: 29, weight: .light))
-            .foregroundStyle(.white.opacity(0.8))
-            .frame(width: 42, height: 42)
-            .background(.white.opacity(0.07), in: Circle())
+    private func avatar(for profile: NEXOProfile) -> some View {
+        let initials = profile.displayName
+            .split(whereSeparator: { $0.isWhitespace })
+            .prefix(2)
+            .compactMap(\.first)
+            .map(String.init)
+            .joined()
+            .uppercased()
+
+        return ZStack {
+            Circle()
+                .fill(LinearGradient(
+                    colors: [Color.nexoPurple.opacity(0.58), Color(red: 0.22, green: 0.23, blue: 0.34).opacity(0.78)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ))
+            Circle().strokeBorder(.white.opacity(0.24), lineWidth: 0.9)
+            Text(initials.isEmpty ? "N" : initials)
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+        }
+        .frame(width: 44, height: 44)
+        .shadow(color: Color.nexoPurple.opacity(0.16), radius: 8, x: 0, y: 3)
     }
 
     private func sectionTitle(_ title: String) -> some View {

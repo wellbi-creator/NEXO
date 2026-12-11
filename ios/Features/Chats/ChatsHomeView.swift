@@ -28,45 +28,118 @@ final class NEXOChatsHomeViewModel: ObservableObject {
     }
 }
 
+private enum NEXOMainTab: String, CaseIterable, Identifiable {
+    case chats
+    case contacts
+    case calls
+    case activity
+    case profile
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .chats: return "Чаты"
+        case .contacts: return "Контакты"
+        case .calls: return "Звонки"
+        case .activity: return "Активность"
+        case .profile: return "Профиль"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .chats: return "bubble.left.and.bubble.right.fill"
+        case .contacts: return "person.2"
+        case .calls: return "phone"
+        case .activity: return "waveform.path"
+        case .profile: return "person.crop.circle"
+        }
+    }
+}
+
 struct MainTabView: View {
     @ObservedObject var authViewModel: AuthViewModel
     @State private var selectedChat: NEXOChatDestination?
+    @State private var selectedTab: NEXOMainTab = .chats
 
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             ChatsHomeView(onOpenConversation: openChat, onOpenGroup: openGroup)
-                .tabItem {
-                    Label("Чаты", systemImage: "bubble.left.and.bubble.right.fill")
-                }
+                .tag(NEXOMainTab.chats)
 
             ContactsHomeView(onOpenConversation: openChat)
-                .tabItem {
-                    Label("Контакты", systemImage: "person.2")
-                }
+                .tag(NEXOMainTab.contacts)
 
             NEXOCallHomeView()
-                .tabItem {
-                    Label("Звонки", systemImage: "phone")
-                }
+                .tag(NEXOMainTab.calls)
 
             NEXOActivityHomeView()
-                .tabItem {
-                    Label("Активность", systemImage: "waveform.path")
-                }
+                .tag(NEXOMainTab.activity)
 
             ProfileHomeView(authViewModel: authViewModel)
-                .tabItem {
-                    Label("Профиль", systemImage: "person.crop.circle")
-                }
+                .tag(NEXOMainTab.profile)
         }
-        .tint(.nexoPurple)
-        .toolbarBackground(.ultraThinMaterial, for: .tabBar)
-        .toolbarBackground(.visible, for: .tabBar)
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            navigationDock
+        }
+        .animation(.spring(response: 0.34, dampingFraction: 0.8), value: selectedTab)
         .sheet(item: $selectedChat) { chat in
             NEXOChatRoomView(conversationID: chat.id, title: chat.title, isGroup: chat.isGroup)
                 .presentationDragIndicator(.visible)
                 .preferredColorScheme(.dark)
         }
+    }
+
+    private var navigationDock: some View {
+        HStack(spacing: 5) {
+            ForEach(NEXOMainTab.allCases) { tab in
+                let isSelected = selectedTab == tab
+
+                Button {
+                    selectedTab = tab
+                } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: tab.symbol)
+                            .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
+                            .symbolRenderingMode(.hierarchical)
+
+                        Text(tab.title)
+                            .font(.system(size: 9, weight: isSelected ? .semibold : .medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.58))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background {
+                        if isSelected {
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [Color.nexoPurple.opacity(0.38), Color.nexoPurple.opacity(0.14)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .overlay {
+                                    Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 0.7)
+                                }
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(7)
+        .nexoGlassSurface(cornerRadius: 29)
+        .padding(.horizontal, 17)
+        .padding(.top, 8)
+        .padding(.bottom, 5)
     }
 
     private func openChat(id: UUID, title: String) {
@@ -85,7 +158,7 @@ private struct NEXOPlaceholderTab: View {
 
     var body: some View {
         ZStack {
-            Color.nexoObsidian.ignoresSafeArea()
+            NEXOAtmosphereBackground()
             VStack(spacing: 16) {
                 Image(systemName: symbol)
                     .font(.system(size: 42, weight: .light))
@@ -119,11 +192,21 @@ struct ChatsHomeView: View {
     @StateObject private var viewModel = NEXOChatsHomeViewModel()
     @State private var isNewChatPresented = false
     @State private var isNewGroupPresented = false
+    @State private var searchText = ""
+
+    private var filteredConversations: [NEXOConversationSummary] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return viewModel.conversations }
+        return viewModel.conversations.filter { conversation in
+            conversation.title.localizedCaseInsensitiveContains(query)
+                || (conversation.lastMessage?.localizedCaseInsensitiveContains(query) ?? false)
+        }
+    }
 
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.nexoObsidian.ignoresSafeArea()
+                NEXOAtmosphereBackground()
 
                 VStack(spacing: 0) {
                     HStack {
@@ -164,6 +247,33 @@ struct ChatsHomeView: View {
                     }
                     .padding(.horizontal, 22)
                     .padding(.top, 14)
+
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.48))
+                        TextField("Поиск по чатам", text: $searchText)
+                            .font(.system(size: 15))
+                            .foregroundStyle(.white)
+                            .tint(Color.nexoPurple)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        if !searchText.isEmpty {
+                            Button {
+                                searchText = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.white.opacity(0.48))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Очистить поиск")
+                        }
+                    }
+                    .padding(.horizontal, 15)
+                    .frame(height: 48)
+                    .nexoGlassSurface(cornerRadius: 17)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 18)
 
                     if viewModel.isLoading && viewModel.conversations.isEmpty {
                         Spacer()
@@ -226,7 +336,15 @@ struct ChatsHomeView: View {
                     } else {
                         ScrollView {
                             LazyVStack(spacing: 9) {
-                                ForEach(viewModel.conversations) { conversation in
+                                if filteredConversations.isEmpty {
+                                    Text("Ничего не найдено")
+                                        .font(.system(size: 14, weight: .medium))
+                                        .foregroundStyle(.white.opacity(0.48))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.top, 34)
+                                }
+
+                                ForEach(filteredConversations) { conversation in
                                     Button {
                                         if conversation.isGroup {
                                             onOpenGroup(conversation.id, conversation.title)
@@ -268,7 +386,7 @@ struct ChatsHomeView: View {
                                             }
                                         }
                                         .padding(13)
-                                        .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 19))
+                                        .nexoGlassSurface(cornerRadius: 21)
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -313,7 +431,7 @@ private struct NewChatIntroSheet: View {
 
     var body: some View {
         ZStack {
-            Color.nexoObsidian.ignoresSafeArea()
+            NEXOAtmosphereBackground()
             VStack(spacing: 16) {
                 Image(systemName: "person.crop.circle.badge.plus")
                     .font(.system(size: 38, weight: .light))

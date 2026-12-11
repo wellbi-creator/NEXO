@@ -36,7 +36,7 @@ struct NEXOCallHomeView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.nexoObsidian.ignoresSafeArea()
+                NEXOAtmosphereBackground()
 
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 5) {
@@ -99,7 +99,7 @@ struct NEXOCallHomeView: View {
                                             .foregroundStyle(.white.opacity(0.42))
                                     }
                                     .padding(13)
-                                    .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
+                                    .nexoGlassSurface(cornerRadius: 21)
                                 }
                             }
                             .padding(.horizontal, 18)

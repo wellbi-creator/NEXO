@@ -120,117 +120,37 @@ struct ProfileHomeView: View {
     @StateObject private var profileViewModel = ProfileViewModel()
     @State private var isEditorPresented = false
 
+    private var displayName: String {
+        profileViewModel.profile?.displayName ?? "Твой профиль"
+    }
+
     var body: some View {
         ZStack {
-            Color.nexoObsidian.ignoresSafeArea()
+            NEXOAtmosphereBackground()
 
-            ScrollView {
-                VStack(spacing: 22) {
-                    HStack {
-                        Text("NEXO")
-                            .font(.system(size: 13, weight: .semibold))
-                            .tracking(4)
-                            .foregroundStyle(.white.opacity(0.55))
-                        Spacer()
-                        Button {
-                            isEditorPresented = true
-                        } label: {
-                            Image(systemName: "pencil")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 42, height: 42)
-                                .background(.ultraThinMaterial, in: Circle())
-                                .overlay(Circle().stroke(.white.opacity(0.14), lineWidth: 1))
-                        }
-                        .accessibilityLabel("Редактировать профиль")
-                    }
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 20) {
+                    header
 
-                    VStack(spacing: 13) {
-                        ZStack {
-                            Circle()
-                                .fill(.white.opacity(0.07))
-                                .frame(width: 112, height: 112)
-                            Circle()
-                                .stroke(.white.opacity(0.22), lineWidth: 1)
-                                .frame(width: 112, height: 112)
-                            Image(systemName: "person.crop.circle.fill")
-                                .font(.system(size: 72, weight: .ultraLight))
-                                .foregroundStyle(
-                                    LinearGradient(
-                                        colors: [.white, Color.nexoSilver.opacity(0.55)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
-                        }
+                    profileHero
 
-                        Text(profileViewModel.profile?.displayName ?? "Твой профиль")
-                            .font(.system(size: 25, weight: .semibold))
-                            .foregroundStyle(.white)
-
-                        if let username = profileViewModel.profile?.username, !username.isEmpty {
-                            Text("@\(username)")
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.58))
-                        } else {
-                            Text("Добавь свой username")
-                                .font(.system(size: 14))
-                                .foregroundStyle(.white.opacity(0.42))
-                        }
-
-                        Text(profileViewModel.profile?.bio.isEmpty == false
-                             ? profileViewModel.profile?.bio ?? ""
-                             : "Здесь будет твоё описание")
-                            .font(.system(size: 14))
-                            .foregroundStyle(.white.opacity(0.65))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 24)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 28)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 30, style: .continuous)
-                            .stroke(.white.opacity(0.12), lineWidth: 1)
-                    }
-
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("АККАУНТ")
-                            .font(.system(size: 11, weight: .semibold))
-                            .tracking(2)
-                            .foregroundStyle(.white.opacity(0.42))
-
-                        Label(authViewModel.email ?? "Google аккаунт", systemImage: "envelope")
-                            .font(.system(size: 14))
-                            .foregroundStyle(.white.opacity(0.78))
-
-                        Button {
-                            Task { await authViewModel.signOut() }
-                        } label: {
-                            Label("Выйти из аккаунта", systemImage: "rectangle.portrait.and.arrow.right")
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(.red.opacity(0.9))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.top, 5)
-                        }
-                    }
-                    .padding(20)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    accountCard
 
                     if profileViewModel.isLoading {
-                        ProgressView()
-                            .tint(.white)
+                        ProgressView().tint(.white).padding(.vertical, 8)
                     }
 
                     if let message = profileViewModel.errorMessage {
-                        Text(message)
-                            .font(.system(size: 13))
+                        Label(message, systemImage: "exclamationmark.circle")
+                            .font(.system(size: 12))
                             .foregroundStyle(.red.opacity(0.9))
                             .multilineTextAlignment(.center)
+                            .padding(.horizontal, 12)
                     }
                 }
-                .padding(22)
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .padding(.bottom, 30)
             }
         }
         .task {
@@ -238,8 +158,212 @@ struct ProfileHomeView: View {
         }
         .sheet(isPresented: $isEditorPresented) {
             ProfileEditSheet(viewModel: profileViewModel)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationCornerRadius(30)
                 .preferredColorScheme(.dark)
         }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("NEXO")
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(4)
+                    .foregroundStyle(.white.opacity(0.42))
+                Text("Профиль")
+                    .font(.system(size: 31, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+
+            Spacer()
+
+            Button {
+                isEditorPresented = true
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .nexoGlassCircle(size: 46)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Редактировать профиль")
+        }
+    }
+
+    private var profileHero: some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .topTrailing) {
+                RoundedRectangle(cornerRadius: 25, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.nexoPurple.opacity(0.48),
+                                Color(red: 0.22, green: 0.22, blue: 0.34).opacity(0.72),
+                                Color.white.opacity(0.035)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .overlay(alignment: .topLeading) {
+                        Circle()
+                            .fill(.white.opacity(0.13))
+                            .frame(width: 150, height: 150)
+                            .blur(radius: 42)
+                            .offset(x: -28, y: -76)
+                    }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 25, style: .continuous)
+                            .strokeBorder(.white.opacity(0.16), lineWidth: 0.8)
+                    }
+                    .frame(height: 116)
+                    .clipped()
+
+                Image(systemName: "sparkle")
+                    .font(.system(size: 17, weight: .light))
+                    .foregroundStyle(.white.opacity(0.72))
+                    .padding(17)
+            }
+
+            VStack(spacing: 11) {
+                ZStack {
+                    Circle()
+                        .fill(Color.nexoPurple.opacity(0.28))
+                        .frame(width: 112, height: 112)
+                        .blur(radius: 17)
+
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                        .frame(width: 104, height: 104)
+                        .overlay {
+                            Circle().strokeBorder(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.82), Color.nexoPurple.opacity(0.48), .white.opacity(0.18)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 1.4
+                            )
+                        }
+
+                    Image(systemName: "person.crop.circle.fill")
+                        .font(.system(size: 72, weight: .ultraLight))
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [.white, Color.nexoSilver.opacity(0.56)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+                .offset(y: -48)
+                .padding(.bottom, -43)
+
+                Text(displayName)
+                    .font(.system(size: 23, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(Color.nexoPurple)
+                        .frame(width: 6, height: 6)
+                    Text(profileViewModel.profile?.username.map { "@\($0)" } ?? "Добавь свой username")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.58))
+                }
+
+                Text(profileViewModel.profile?.bio.isEmpty == false
+                     ? profileViewModel.profile?.bio ?? ""
+                     : "Расскажи немного о себе")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(0.66))
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(3)
+                    .frame(maxWidth: 270)
+                    .padding(.top, 2)
+
+                Button {
+                    isEditorPresented = true
+                } label: {
+                    Label("Изменить профиль", systemImage: "pencil")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 18)
+                        .frame(height: 40)
+                        .background(.white.opacity(0.09), in: Capsule())
+                        .overlay(Capsule().strokeBorder(.white.opacity(0.17), lineWidth: 0.8))
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 7)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 18)
+            .padding(.bottom, 22)
+        }
+        .nexoGlassSurface(cornerRadius: 27)
+    }
+
+    private var accountCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("АККАУНТ")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(2.2)
+                    .foregroundStyle(.white.opacity(0.42))
+                Spacer()
+                Image(systemName: "lock.shield")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(0.42))
+            }
+
+            HStack(spacing: 12) {
+                Image(systemName: "envelope.fill")
+                    .font(.system(size: 15))
+                    .foregroundStyle(.white.opacity(0.82))
+                    .frame(width: 38, height: 38)
+                    .background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 13))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Электронная почта")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.42))
+                    Text(authViewModel.email ?? "Google аккаунт")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.86))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.system(size: 15))
+                    .foregroundStyle(Color.nexoPurple.opacity(0.95))
+            }
+
+            Rectangle()
+                .fill(.white.opacity(0.08))
+                .frame(height: 1)
+
+            Button {
+                Task { await authViewModel.signOut() }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "rectangle.portrait.and.arrow.right")
+                        .font(.system(size: 14, weight: .medium))
+                    Text("Выйти из аккаунта")
+                        .font(.system(size: 14, weight: .medium))
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.32))
+                }
+                .foregroundStyle(Color.red.opacity(0.88))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(19)
+        .nexoGlassSurface(cornerRadius: 23)
     }
 }
 
@@ -251,57 +375,88 @@ private struct ProfileEditSheet: View {
     @State private var bio = ""
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Основное") {
-                    TextField("Имя", text: $displayName)
-                        .textInputAutocapitalization(.words)
-                        .autocorrectionDisabled()
-                        .onChange(of: displayName) { _, value in
-                            if value.count > 40 { displayName = String(value.prefix(40)) }
+        ZStack {
+            NEXOAtmosphereBackground()
+
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 19) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("НАСТРОЙКИ ПРОФИЛЯ")
+                                .font(.system(size: 10, weight: .bold))
+                                .tracking(2.2)
+                                .foregroundStyle(.white.opacity(0.42))
+                            Text("Твои данные")
+                                .font(.system(size: 27, weight: .bold, design: .rounded))
+                                .foregroundStyle(.white)
                         }
-
-                    TextField("@username", text: $username)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .onChange(of: username) { _, value in
-                            if value.count > 25 { username = String(value.prefix(25)) }
-                        }
-
-                    Text("3–24 символа: a–z, 0–9 и нижнее подчёркивание.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-
-                Section("О себе") {
-                    TextField("Расскажи немного о себе", text: $bio, axis: .vertical)
-                        .lineLimit(3...5)
-                        .onChange(of: bio) { _, value in
-                            if value.count > 160 { bio = String(value.prefix(160)) }
-                        }
-                    Text("\(bio.count)/160")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
-
-                if let message = viewModel.errorMessage {
-                    Section {
-                        Text(message)
-                            .foregroundStyle(.red)
+                        Spacer()
+                        Button("Готово") { dismiss() }
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.82))
                     }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(Color.nexoObsidian)
-            .navigationTitle("Редактировать профиль")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Отмена") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(viewModel.isSaving ? "Сохраняем…" : "Сохранить") {
+                    .padding(.top, 18)
+
+                    VStack(alignment: .leading, spacing: 14) {
+                        editField(title: "Имя", hint: "Как тебя называть") {
+                            TextField("Имя", text: $displayName)
+                                .textInputAutocapitalization(.words)
+                                .autocorrectionDisabled()
+                                .onChange(of: displayName) { _, value in
+                                    if value.count > 40 { displayName = String(value.prefix(40)) }
+                                }
+                        }
+
+                        editField(title: "USERNAME", hint: "Уникальное имя в NEXO") {
+                            HStack(spacing: 4) {
+                                Text("@").foregroundStyle(.white.opacity(0.42))
+                                TextField("username", text: $username)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .onChange(of: username) { _, value in
+                                        if value.count > 25 { username = String(value.prefix(25)) }
+                                    }
+                            }
+                        }
+                        Text("3–24 символа: латинские буквы, цифры и нижнее подчёркивание.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.white.opacity(0.4))
+                            .padding(.horizontal, 3)
+                    }
+                    .padding(17)
+                    .nexoGlassSurface(cornerRadius: 22)
+
+                    VStack(alignment: .leading, spacing: 11) {
+                        HStack {
+                            Text("О СЕБЕ")
+                                .font(.system(size: 10, weight: .bold))
+                                .tracking(2)
+                                .foregroundStyle(.white.opacity(0.48))
+                            Spacer()
+                            Text("\(bio.count)/160")
+                                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                .foregroundStyle(.white.opacity(0.38))
+                        }
+
+                        TextField("Расскажи немного о себе", text: $bio, axis: .vertical)
+                            .font(.system(size: 14))
+                            .foregroundStyle(.white)
+                            .lineLimit(4...6)
+                            .onChange(of: bio) { _, value in
+                                if value.count > 160 { bio = String(value.prefix(160)) }
+                            }
+                    }
+                    .padding(17)
+                    .nexoGlassSurface(cornerRadius: 22)
+
+                    if let message = viewModel.errorMessage {
+                        Text(message)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.red.opacity(0.9))
+                            .padding(.horizontal, 4)
+                    }
+
+                    Button {
                         Task {
                             if await viewModel.saveProfile(
                                 username: username,
@@ -311,14 +466,67 @@ private struct ProfileEditSheet: View {
                                 dismiss()
                             }
                         }
+                    } label: {
+                        HStack(spacing: 9) {
+                            if viewModel.isSaving {
+                                ProgressView().tint(.black)
+                            } else {
+                                Image(systemName: "checkmark")
+                            }
+                            Text(viewModel.isSaving ? "Сохраняем…" : "Сохранить изменения")
+                        }
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 52)
+                        .background(
+                            LinearGradient(
+                                colors: [Color.nexoPlatinum, Color.nexoSilver],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            in: Capsule()
+                        )
                     }
                     .disabled(viewModel.isSaving)
+                    .padding(.top, 3)
                 }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 30)
             }
-            .onAppear {
-                username = viewModel.profile?.username ?? ""
-                displayName = viewModel.profile?.displayName ?? ""
-                bio = viewModel.profile?.bio ?? ""
+        }
+        .onAppear {
+            username = viewModel.profile?.username ?? ""
+            displayName = viewModel.profile?.displayName ?? ""
+            bio = viewModel.profile?.bio ?? ""
+        }
+    }
+
+    private func editField<Field: View>(
+        title: String,
+        hint: String,
+        @ViewBuilder content: () -> Field
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 10, weight: .bold))
+                .tracking(1.7)
+                .foregroundStyle(.white.opacity(0.48))
+            content()
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.white)
+                .tint(Color.nexoPurple)
+                .padding(.horizontal, 14)
+                .frame(height: 48)
+                .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14)
+                        .strokeBorder(.white.opacity(0.09), lineWidth: 0.8)
+                }
+            if !hint.isEmpty {
+                Text(hint)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.32))
             }
         }
     }
