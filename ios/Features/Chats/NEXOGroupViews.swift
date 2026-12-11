@@ -57,7 +57,7 @@ struct NEXOGroupCreationView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.nexoObsidian.ignoresSafeArea()
+                NEXOAtmosphereBackground()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(spacing: 12) {
@@ -93,7 +93,7 @@ struct NEXOGroupCreationView: View {
                                 .textInputAutocapitalization(.words)
                                 .foregroundStyle(.white)
                                 .padding(15)
-                                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 15))
+                                .nexoGlassSurface(cornerRadius: 16)
                         }
 
                         HStack {
@@ -114,7 +114,7 @@ struct NEXOGroupCreationView: View {
                                 .foregroundStyle(.white.opacity(0.5))
                                 .padding(16)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
+                                .nexoGlassSurface(cornerRadius: 17)
                         } else {
                             VStack(spacing: 8) {
                                 ForEach(contacts) { contact in
@@ -139,7 +139,7 @@ struct NEXOGroupCreationView: View {
                                                 .foregroundStyle(selectedIDs.contains(contact.id) ? Color.nexoPurple : .white.opacity(0.28))
                                         }
                                         .padding(13)
-                                        .background(.white.opacity(selectedIDs.contains(contact.id) ? 0.1 : 0.045), in: RoundedRectangle(cornerRadius: 15))
+                                        .nexoGlassSurface(cornerRadius: 17)
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -265,7 +265,7 @@ struct NEXOGroupManagementView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.nexoObsidian.ignoresSafeArea()
+                NEXOAtmosphereBackground()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(spacing: 10) {
@@ -293,7 +293,7 @@ struct NEXOGroupManagementView: View {
                             TextField("Название группы", text: $name)
                                 .foregroundStyle(.white)
                                 .padding(14)
-                                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                                .nexoGlassSurface(cornerRadius: 16)
                                 .disabled(!isAdmin)
                         }
 
@@ -330,9 +330,15 @@ struct NEXOGroupManagementView: View {
                             VStack(spacing: 8) {
                                 ForEach(members) { member in
                                     HStack(spacing: 11) {
-                                        Image(systemName: "person.crop.circle.fill")
-                                            .font(.system(size: 33))
-                                            .foregroundStyle(.white.opacity(0.72))
+                                        Image(systemName: "person.fill")
+                                            .font(.system(size: 14, weight: .semibold))
+                                            .foregroundStyle(.white)
+                                            .frame(width: 40, height: 40)
+                                            .background(
+                                                LinearGradient(colors: [Color.nexoPurple.opacity(0.72), Color.nexoPurple.opacity(0.28)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                                in: Circle()
+                                            )
+                                            .overlay { Circle().strokeBorder(.white.opacity(0.22), lineWidth: 0.8) }
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(member.displayName)
                                                 .font(.system(size: 14, weight: .semibold))
@@ -362,7 +368,7 @@ struct NEXOGroupManagementView: View {
                                         }
                                     }
                                     .padding(12)
-                                    .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 15))
+                                    .nexoGlassSurface(cornerRadius: 17)
                                 }
                             }
                         }
@@ -376,7 +382,8 @@ struct NEXOGroupManagementView: View {
                                     .foregroundStyle(Color.nexoPurple)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 48)
-                                    .background(Color.nexoPurple.opacity(0.12), in: Capsule())
+                                    .background(.ultraThinMaterial, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(Color.nexoPurple.opacity(0.28), lineWidth: 0.8))
                             }
                         }
 
@@ -511,7 +518,7 @@ private struct NEXOGroupAddMembersSheet: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.nexoObsidian.ignoresSafeArea()
+                NEXOAtmosphereBackground()
                 VStack {
                     if isLoading {
                         ProgressView().tint(.white)
@@ -531,7 +538,7 @@ private struct NEXOGroupAddMembersSheet: View {
                                         .foregroundStyle(Color.nexoPurple)
                                 }
                             }
-                            .listRowBackground(Color.white.opacity(0.05))
+                            .listRowBackground(Color.white.opacity(0.045))
                         }
                         .scrollContentBackground(.hidden)
                     }
