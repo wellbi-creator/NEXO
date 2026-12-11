@@ -13,6 +13,9 @@ struct NEXOSettingsHomeView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var path: [NEXOSettingsDestination] = []
     @State private var isSignOutConfirmationPresented = false
+    @AppStorage("nexo.notifications.sound.enabled") private var soundEnabled = true
+    @AppStorage("nexo.notifications.preview.enabled") private var previewEnabled = true
+    @AppStorage("nexo.notifications.vibration.enabled") private var vibrationEnabled = true
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -26,6 +29,14 @@ struct NEXOSettingsHomeView: View {
                         }
                         .padding(.top, 14)
                         accountCard
+                        VStack(alignment: .leading, spacing: 10) {
+                            sectionLabel("УВЕДОМЛЕНИЯ")
+                            notificationToggle(title: "Звук", subtitle: "Звуковое сопровождение уведомлений", isOn: $soundEnabled, symbol: "speaker.wave.2.fill")
+                            notificationToggle(title: "Предпросмотр сообщений", subtitle: "Показывать текст в уведомлениях", isOn: $previewEnabled, symbol: "text.bubble.fill")
+                            notificationToggle(title: "Вибрация", subtitle: "Тактильный отклик при уведомлениях", isOn: $vibrationEnabled, symbol: "iphone.radiowaves.left.and.right")
+                            Text("Настройки сохраняются на этом устройстве. Доставка push-уведомлений в фоне появится после подключения APNs.")
+                                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.38)).lineSpacing(3).padding(.horizontal, 3)
+                        }
                         VStack(alignment: .leading, spacing: 10) {
                             sectionLabel("АККАУНТ")
                             settingsRow(title: "Данные профиля", subtitle: "Имя, username и описание", symbol: "person.crop.circle", tint: Color.nexoPurple) {
@@ -109,6 +120,20 @@ struct NEXOSettingsHomeView: View {
         }
         .padding(17)
         .nexoGlassSurface(cornerRadius: 22)
+    }
+
+    private func notificationToggle(title: String, subtitle: String, isOn: Binding<Bool>, symbol: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(Color.nexoPurple)
+                .frame(width: 40, height: 40).background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                Text(subtitle).font(.system(size: 11)).foregroundStyle(.white.opacity(0.43))
+            }
+            Spacer(minLength: 4)
+            Toggle(title, isOn: isOn).labelsHidden().tint(Color.nexoPurple)
+        }
+        .padding(14).nexoGlassSurface(cornerRadius: 19)
     }
 
     private func sectionLabel(_ title: String) -> some View {
