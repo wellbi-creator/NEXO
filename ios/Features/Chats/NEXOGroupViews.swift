@@ -57,20 +57,15 @@ struct NEXOGroupCreationView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.nexoObsidian.ignoresSafeArea()
+                NEXOAtmosphereBackground()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(spacing: 12) {
                             PhotosPicker(selection: $photoItem, matching: .images) {
                                 ZStack(alignment: .bottomTrailing) {
-                                    Circle()
-                                        .fill(.white.opacity(0.08))
-                                        .frame(width: 92, height: 92)
-                                        .overlay {
-                                            Image(systemName: "person.3.fill")
-                                                .font(.system(size: 31, weight: .light))
-                                                .foregroundStyle(Color.nexoPurple)
-                                        }
+                                    NEXOGroupAvatarView(url: nil, size: 92)
+                                        .overlay(Circle().strokeBorder(.white.opacity(0.24), lineWidth: 1))
+                                        .shadow(color: Color.nexoPurple.opacity(0.2), radius: 18, x: 0, y: 7)
                                     Image(systemName: "plus")
                                         .font(.system(size: 12, weight: .bold))
                                         .foregroundStyle(.black)
@@ -93,7 +88,7 @@ struct NEXOGroupCreationView: View {
                                 .textInputAutocapitalization(.words)
                                 .foregroundStyle(.white)
                                 .padding(15)
-                                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 15))
+                                .nexoGlassSurface(cornerRadius: 16)
                         }
 
                         HStack {
@@ -114,7 +109,7 @@ struct NEXOGroupCreationView: View {
                                 .foregroundStyle(.white.opacity(0.5))
                                 .padding(16)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
+                                .nexoGlassSurface(cornerRadius: 17)
                         } else {
                             VStack(spacing: 8) {
                                 ForEach(contacts) { contact in
@@ -122,9 +117,10 @@ struct NEXOGroupCreationView: View {
                                         toggle(contact.id)
                                     } label: {
                                         HStack(spacing: 12) {
-                                            Image(systemName: "person.crop.circle.fill")
-                                                .font(.system(size: 34))
-                                                .foregroundStyle(.white.opacity(0.7))
+                                            Image(systemName: "person.fill")
+                                                .font(.system(size: 17, weight: .medium))
+                                                .foregroundStyle(.white.opacity(0.82))
+                                                .nexoGlassCircle(size: 44)
                                             VStack(alignment: .leading, spacing: 3) {
                                                 Text(contact.displayName)
                                                     .font(.system(size: 14, weight: .semibold))
@@ -139,7 +135,11 @@ struct NEXOGroupCreationView: View {
                                                 .foregroundStyle(selectedIDs.contains(contact.id) ? Color.nexoPurple : .white.opacity(0.28))
                                         }
                                         .padding(13)
-                                        .background(.white.opacity(selectedIDs.contains(contact.id) ? 0.1 : 0.045), in: RoundedRectangle(cornerRadius: 15))
+                                        .nexoGlassSurface(cornerRadius: 16)
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                .strokeBorder(selectedIDs.contains(contact.id) ? Color.nexoPurple.opacity(0.55) : .clear, lineWidth: 1)
+                                        }
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -265,7 +265,7 @@ struct NEXOGroupManagementView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.nexoObsidian.ignoresSafeArea()
+                NEXOAtmosphereBackground()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(spacing: 10) {
@@ -273,6 +273,8 @@ struct NEXOGroupManagementView: View {
                             PhotosPicker(selection: $photoItem, matching: .images) {
                                 ZStack(alignment: .bottomTrailing) {
                                     NEXOGroupAvatarView(url: currentAvatarURL, size: 86)
+                                .overlay(Circle().strokeBorder(.white.opacity(0.24), lineWidth: 1))
+                                .shadow(color: Color.nexoPurple.opacity(0.2), radius: 18, x: 0, y: 7)
                                     Image(systemName: "camera.fill")
                                         .font(.system(size: 11, weight: .bold))
                                         .foregroundStyle(.black)
@@ -293,7 +295,7 @@ struct NEXOGroupManagementView: View {
                             TextField("Название группы", text: $name)
                                 .foregroundStyle(.white)
                                 .padding(14)
-                                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                                .nexoGlassSurface(cornerRadius: 15)
                                 .disabled(!isAdmin)
                         }
 
@@ -330,9 +332,10 @@ struct NEXOGroupManagementView: View {
                             VStack(spacing: 8) {
                                 ForEach(members) { member in
                                     HStack(spacing: 11) {
-                                        Image(systemName: "person.crop.circle.fill")
-                                            .font(.system(size: 33))
-                                            .foregroundStyle(.white.opacity(0.72))
+                                        Image(systemName: "person.fill")
+                                            .font(.system(size: 16, weight: .medium))
+                                            .foregroundStyle(.white.opacity(0.82))
+                                            .nexoGlassCircle(size: 42)
                                         VStack(alignment: .leading, spacing: 3) {
                                             Text(member.displayName)
                                                 .font(.system(size: 14, weight: .semibold))
@@ -362,7 +365,7 @@ struct NEXOGroupManagementView: View {
                                         }
                                     }
                                     .padding(12)
-                                    .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 15))
+                                    .nexoGlassSurface(cornerRadius: 16)
                                 }
                             }
                         }
@@ -376,7 +379,8 @@ struct NEXOGroupManagementView: View {
                                     .foregroundStyle(Color.nexoPurple)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 48)
-                                    .background(Color.nexoPurple.opacity(0.12), in: Capsule())
+                                    .nexoGlassSurface(cornerRadius: 24)
+                                    .overlay(Capsule().strokeBorder(Color.nexoPurple.opacity(0.28), lineWidth: 0.8))
                             }
                         }
 
@@ -511,7 +515,7 @@ private struct NEXOGroupAddMembersSheet: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.nexoObsidian.ignoresSafeArea()
+                NEXOAtmosphereBackground()
                 VStack {
                     if isLoading {
                         ProgressView().tint(.white)
