@@ -66,40 +66,9 @@ struct MainTabView: View {
 
     var body: some View {
         ZStack {
-            ChatsHomeView(onOpenConversation: openChat, onOpenGroup: openGroup)
-                .opacity(selectedTab == .chats ? 1 : 0)
-                .scaleEffect(selectedTab == .chats ? 1 : 0.985)
-                .zIndex(selectedTab == .chats ? 1 : 0)
-                .allowsHitTesting(selectedTab == .chats)
-                .accessibilityHidden(selectedTab != .chats)
-
-            ContactsHomeView(onOpenConversation: openChat)
-                .opacity(selectedTab == .contacts ? 1 : 0)
-                .scaleEffect(selectedTab == .contacts ? 1 : 0.985)
-                .zIndex(selectedTab == .contacts ? 1 : 0)
-                .allowsHitTesting(selectedTab == .contacts)
-                .accessibilityHidden(selectedTab != .contacts)
-
-            NEXOCallHomeView()
-                .opacity(selectedTab == .calls ? 1 : 0)
-                .scaleEffect(selectedTab == .calls ? 1 : 0.985)
-                .zIndex(selectedTab == .calls ? 1 : 0)
-                .allowsHitTesting(selectedTab == .calls)
-                .accessibilityHidden(selectedTab != .calls)
-
-            NEXOActivityHomeView()
-                .opacity(selectedTab == .activity ? 1 : 0)
-                .scaleEffect(selectedTab == .activity ? 1 : 0.985)
-                .zIndex(selectedTab == .activity ? 1 : 0)
-                .allowsHitTesting(selectedTab == .activity)
-                .accessibilityHidden(selectedTab != .activity)
-
-            ProfileHomeView(authViewModel: authViewModel)
-                .opacity(selectedTab == .profile ? 1 : 0)
-                .scaleEffect(selectedTab == .profile ? 1 : 0.985)
-                .zIndex(selectedTab == .profile ? 1 : 0)
-                .allowsHitTesting(selectedTab == .profile)
-                .accessibilityHidden(selectedTab != .profile)
+            activeTabView
+                .id(selectedTab)
+                .transition(.opacity.combined(with: .scale(scale: 0.985)))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -110,6 +79,22 @@ struct MainTabView: View {
             NEXOChatRoomView(conversationID: chat.id, title: chat.title, isGroup: chat.isGroup)
                 .presentationDragIndicator(.visible)
                 .preferredColorScheme(.dark)
+        }
+    }
+
+    @ViewBuilder
+    private var activeTabView: some View {
+        switch selectedTab {
+        case .chats:
+            ChatsHomeView(onOpenConversation: openChat, onOpenGroup: openGroup)
+        case .contacts:
+            ContactsHomeView(onOpenConversation: openChat)
+        case .calls:
+            NEXOCallHomeView()
+        case .activity:
+            NEXOActivityHomeView()
+        case .profile:
+            ProfileHomeView(authViewModel: authViewModel)
         }
     }
 
