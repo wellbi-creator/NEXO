@@ -99,16 +99,36 @@ struct MainTabView: View {
     }
 
     private var navigationDock: some View {
-        HStack(spacing: 5) {
-            ForEach(NEXOMainTab.allCases) { tab in
-                NEXOMainTabButton(tab: tab, selectedTab: $selectedTab, namespace: tabAnimation)
+        GeometryReader { geometry in
+            HStack(spacing: 5) {
+                ForEach(NEXOMainTab.allCases) { tab in
+                    NEXOMainTabButton(tab: tab, selectedTab: $selectedTab, namespace: tabAnimation)
+                }
             }
+            .padding(7)
+            .nexoGlassSurface(cornerRadius: 29)
+            .contentShape(Capsule())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 12, coordinateSpace: .local)
+                    .onEnded { value in
+                        guard abs(value.translation.width) > 18 else { return }
+                        let usableWidth = max(geometry.size.width - 14, 1)
+                        let localX = min(max(value.location.x - 7, 0), usableWidth)
+                        let index = min(
+                            max(Int((localX / usableWidth * CGFloat(NEXOMainTab.allCases.count)).rounded(.down)), 0),
+                            NEXOMainTab.allCases.count - 1
+                        )
+                        let target = NEXOMainTab.allCases[index]
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+                            selectedTab = target
+                        }
+                    }
+            )
+            .padding(.horizontal, 17)
+            .padding(.top, 8)
+            .padding(.bottom, 5)
         }
-        .padding(7)
-        .nexoGlassSurface(cornerRadius: 29)
-        .padding(.horizontal, 17)
-        .padding(.top, 8)
-        .padding(.bottom, 5)
+        .frame(height: 74)
     }
 
     private func openChat(id: UUID, title: String) {
