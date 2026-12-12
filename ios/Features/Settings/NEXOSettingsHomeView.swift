@@ -38,10 +38,10 @@ struct NEXOSettingsHomeView: View {
                         .buttonStyle(.plain)
                         VStack(alignment: .leading, spacing: 10) {
                             sectionLabel("УВЕДОМЛЕНИЯ")
-                            notificationToggle(title: "Звук", subtitle: "Звуковое сопровождение уведомлений", isOn: $soundEnabled, symbol: "speaker.wave.2.fill")
-                            notificationToggle(title: "Предпросмотр сообщений", subtitle: "Показывать текст в уведомлениях", isOn: $previewEnabled, symbol: "text.bubble.fill")
-                            notificationToggle(title: "Вибрация", subtitle: "Тактильный отклик при уведомлениях", isOn: $vibrationEnabled, symbol: "iphone.radiowaves.left.and.right")
-                            Text("Настройки сохраняются на этом устройстве. Доставка push-уведомлений в фоне появится после подключения APNs.")
+                            notificationToggle(title: "Звук", subtitle: "Звук при новых сообщениях", isOn: $soundEnabled, symbol: "speaker.wave.2.fill")
+                            notificationToggle(title: "Предпросмотр сообщений", subtitle: "Текст сообщений в уведомлениях", isOn: $previewEnabled, symbol: "text.bubble.fill")
+                            notificationToggle(title: "Вибрация", subtitle: "Вибрация при уведомлениях", isOn: $vibrationEnabled, symbol: "iphone.radiowaves.left.and.right")
+                            Text("Параметры действуют на этом устройстве. Фоновые уведомления появятся позже.")
                                 .font(.system(size: 11)).foregroundStyle(.white.opacity(0.38)).lineSpacing(3).padding(.horizontal, 3)
                         }
                         VStack(alignment: .leading, spacing: 10) {
@@ -399,7 +399,7 @@ private struct NEXOPrivacySettingsView: View {
                     .padding(15)
                     .nexoGlassSurface(cornerRadius: 19)
 
-                    Text("Выборы сохраняются в твоём аккаунте. Правило видимости профиля уже учитывается сервером; применение настроек статуса, последнего посещения и активности будет подключено к соответствующим функциям отдельно.")
+                    Text("Настройки профиля уже действуют. Некоторые параметры статуса и активности пока не влияют на видимость.")
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.4))
                         .lineSpacing(4)
@@ -607,7 +607,7 @@ private struct NEXOAuthorizationsView: View {
                         .font(.system(size: 25, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .padding(.top, 18)
-                    Text("Здесь отображаются последние авторизации в NEXO.")
+                    Text("Последние входы в аккаунт.")
                         .font(.system(size: 13))
                         .foregroundStyle(.white.opacity(0.5))
                     if viewModel.isLoading && viewModel.events.isEmpty {
@@ -643,7 +643,7 @@ private struct NEXOAuthorizationsView: View {
                         .nexoGlassSurface(cornerRadius: 18)
                     }
                     if viewModel.events.isEmpty && !viewModel.isLoading {
-                        Text("История входов пока пуста.")
+                        Text("Здесь появятся твои следующие входы.")
                             .font(.system(size: 13))
                             .foregroundStyle(.white.opacity(0.48))
                             .padding(16)
