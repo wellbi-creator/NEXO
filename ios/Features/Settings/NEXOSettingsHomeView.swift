@@ -1,4 +1,5 @@
 import SwiftUI
+@preconcurrency import Supabase
 
 private enum NEXOSettingsDestination: String, Hashable {
     case privacy
@@ -164,31 +165,360 @@ struct NEXOSettingsHomeView: View {
     }
 }
 
+private enum NEXOPrivacyVisibility: String, CaseIterable, Identifiable {
+    case everyone
+    case contacts
+    case nobody
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .everyone: return "Все"
+        case .contacts: return "Контакты"
+        case .nobody: return "Никто"
+        }
+    }
+}
+
+private struct NEXOPrivacySettingsRecord: Decodable, Sendable {
+    let id: UUID
+    let profileVisibility: String
+    let onlineStatusVisibility: String
+    let lastSeenVisibility: String
+    let activityVisibility: String
+    let showProfileVisitors: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case profileVisibility = "profile_visibility"
+        case onlineStatusVisibility = "online_status_visibility"
+        case lastSeenVisibility = "last_seen_visibility"
+        case activityVisibility = "activity_visibility"
+        case showProfileVisitors = "show_profile_visitors"
+    }
+}
+
+private struct NEXOPrivacySettingsInsert: Encodable, Sendable {
+    let id: UUID
+    let profileVisibility: String
+    let onlineStatusVisibility: String
+    let lastSeenVisibility: String
+    let activityVisibility: String
+    let showProfileVisitors: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case profileVisibility = "profile_visibility"
+        case onlineStatusVisibility = "online_status_visibility"
+        case lastSeenVisibility = "last_seen_visibility"
+        case activityVisibility = "activity_visibility"
+        case showProfileVisitors = "show_profile_visitors"
+    }
+}
+
+private struct NEXOPrivacySettingsUpdate: Encodable, Sendable {
+    let profileVisibility: String
+    let onlineStatusVisibility: String
+    let lastSeenVisibility: String
+    let activityVisibility: String
+    let showProfileVisitors: Bool
+    let updatedAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case profileVisibility = "profile_visibility"
+        case onlineStatusVisibility = "online_status_visibility"
+        case lastSeenVisibility = "last_seen_visibility"
+        case activityVisibility = "activity_visibility"
+        case showProfileVisitors = "show_profile_visitors"
+        case updatedAt = "updated_at"
+    }
+}
+
+@MainActor
+private final class NEXOPrivacySettingsViewModel: ObservableObject {
+    @Published var profileVisibility: NEXOPrivacyVisibility = .contacts
+    @Published var onlineStatusVisibility: NEXOPrivacyVisibility = .contacts
+    @Published var lastSeenVisibility: NEXOPrivacyVisibility = .contacts
+    @Published var activityVisibility: NEXOPrivacyVisibility = .nobody
+    @Published var showProfileVisitors = false
+    @Published private(set) var isLoading = false
+    @Published private(set) var isSaving = false
+    @Published var errorMessage: String?
+    @Published private(set) var savedMessage: String?
+
+    private let supabase = NEXOSupabase.client
+
+    func load() async {
+        guard !isLoading else { return }
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            let user = try await supabase.auth.session.user
+            let rows: [NEXOPrivacySettingsRecord] = try await supabase
+                .from("user_privacy_settings")
+                .select()
+                .eq("id", value: user.id)
+                .execute()
+                .value
+
+            if let record = rows.first {
+                profileVisibility = NEXOPrivacyVisibility(rawValue: record.profileVisibility) ?? .contacts
+                onlineStatusVisibility = NEXOPrivacyVisibility(rawValue: record.onlineStatusVisibility) ?? .contacts
+                lastSeenVisibility = NEXOPrivacyVisibility(rawValue: record.lastSeenVisibility) ?? .contacts
+                activityVisibility = NEXOPrivacyVisibility(rawValue: record.activityVisibility) ?? .nobody
+                showProfileVisitors = record.showProfileVisitors
+            } else {
+                try await supabase
+                    .from("user_privacy_settings")
+                    .insert(
+                        NEXOPrivacySettingsInsert(
+                            id: user.id,
+                            profileVisibility: profileVisibility.rawValue,
+                            onlineStatusVisibility: onlineStatusVisibility.rawValue,
+                            lastSeenVisibility: lastSeenVisibility.rawValue,
+                            activityVisibility: activityVisibility.rawValue,
+                            showProfileVisitors: showProfileVisitors
+                        )
+                    )
+                    .execute()
+            }
+        } catch {
+            errorMessage = "Не удалось загрузить настройки приватности. Проверь подключение и попробуй ещё раз."
+        }
+    }
+
+    func save() async -> Bool {
+        guard !isSaving else { return false }
+        isSaving = true
+        errorMessage = nil
+        savedMessage = nil
+        defer { isSaving = false }
+
+        do {
+            let user = try await supabase.auth.session.user
+            try await supabase
+                .from("user_privacy_settings")
+                .update(
+                    NEXOPrivacySettingsUpdate(
+                        profileVisibility: profileVisibility.rawValue,
+                        onlineStatusVisibility: onlineStatusVisibility.rawValue,
+                        lastSeenVisibility: lastSeenVisibility.rawValue,
+                        activityVisibility: activityVisibility.rawValue,
+                        showProfileVisitors: showProfileVisitors,
+                        updatedAt: Date()
+                    )
+                )
+                .eq("id", value: user.id)
+                .execute()
+            savedMessage = "Настройки сохранены"
+            return true
+        } catch {
+            errorMessage = "Не удалось сохранить настройки. Попробуй ещё раз."
+            return false
+        }
+    }
+}
+
 private struct NEXOPrivacySettingsView: View {
+    @StateObject private var viewModel = NEXOPrivacySettingsViewModel()
+
     var body: some View {
         ZStack {
             NEXOAtmosphereBackground()
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 17) {
-                    Text("КОНФИДЕНЦИАЛЬНОСТЬ").font(.system(size: 10, weight: .bold)).tracking(2.2).foregroundStyle(.white.opacity(0.4)).padding(.top, 18)
-                    privacyCard(symbol: "lock.shield.fill", title: "Защита аккаунта", detail: "Доступ к профилю, контактам и чатам ограничивается правилами доступа на сервере. Данные профиля доступны владельцу аккаунта и в предусмотренных приложением сценариях.")
-                    privacyCard(symbol: "person.2.fill", title: "Доступ к перепискам", detail: "Сообщения и вложения хранятся в инфраструктуре NEXO. Доступ к материалам чата ограничивается участниками соответствующего разговора.")
-                    privacyCard(symbol: "key.fill", title: "Сквозное шифрование", detail: "Сквозное шифрование (E2EE) пока не реализовано. Поэтому не отправляй через NEXO пароли, финансовые данные и другую особо чувствительную информацию.")
-                    Text("Мы будем расширять этот раздел по мере появления дополнительных настроек приватности и внедрения проверенных механизмов шифрования.")
-                        .font(.system(size: 12)).foregroundStyle(.white.opacity(0.42)).lineSpacing(4).padding(.horizontal, 3).padding(.bottom, 24)
+                    Text("КТО МОЖЕТ ВИДЕТЬ ТЕБЯ")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(2.2)
+                        .foregroundStyle(.white.opacity(0.4))
+                        .padding(.top, 18)
+
+                    VStack(spacing: 0) {
+                        visibilityRow(
+                            title: "Профиль",
+                            subtitle: "Кто может открыть твою страницу",
+                            symbol: "person.crop.circle",
+                            selection: $viewModel.profileVisibility
+                        )
+                        privacyDivider
+                        visibilityRow(
+                            title: "Статус «в сети»",
+                            subtitle: "Кому показывать присутствие",
+                            symbol: "circle.fill",
+                            selection: $viewModel.onlineStatusVisibility
+                        )
+                        privacyDivider
+                        visibilityRow(
+                            title: "Последнее посещение",
+                            subtitle: "Кому показывать время активности",
+                            symbol: "clock",
+                            selection: $viewModel.lastSeenVisibility
+                        )
+                        privacyDivider
+                        visibilityRow(
+                            title: "Активность",
+                            subtitle: "Кому доступна твоя активность",
+                            symbol: "waveform.path",
+                            selection: $viewModel.activityVisibility
+                        )
+                    }
+                    .padding(.horizontal, 15)
+                    .nexoGlassSurface(cornerRadius: 21)
+
+                    Toggle(isOn: $viewModel.showProfileVisitors) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "eye")
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(Color.nexoPurple)
+                                .frame(width: 40, height: 40)
+                                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("История посетителей")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                Text("Разрешить отображение просмотров профиля")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.white.opacity(0.43))
+                            }
+                        }
+                    }
+                    .tint(Color.nexoPurple)
+                    .padding(15)
+                    .nexoGlassSurface(cornerRadius: 19)
+
+                    Text("Выборы сохраняются в твоём аккаунте. Правило видимости профиля уже учитывается сервером; применение настроек статуса, последнего посещения и активности будет подключено к соответствующим функциям отдельно.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.4))
+                        .lineSpacing(4)
+                        .padding(.horizontal, 3)
+
+                    Text("БЕЗОПАСНОСТЬ")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(2.2)
+                        .foregroundStyle(.white.opacity(0.4))
+                        .padding(.top, 4)
+
+                    privacyCard(
+                        symbol: "person.2.fill",
+                        title: "Доступ к перепискам",
+                        detail: "Сообщения и вложения хранятся в инфраструктуре NEXO. Доступ к материалам чата ограничивается участниками соответствующего разговора."
+                    )
+                    privacyCard(
+                        symbol: "key.fill",
+                        title: "Сквозное шифрование",
+                        detail: "Сквозное шифрование (E2EE) пока не реализовано. Не отправляй через NEXO пароли, финансовые данные и другую особо чувствительную информацию."
+                    )
+
+                    if viewModel.isLoading {
+                        ProgressView().tint(.white).frame(maxWidth: .infinity).padding(.vertical, 8)
+                    }
+
+                    if let message = viewModel.errorMessage {
+                        Label(message, systemImage: "exclamationmark.circle")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.red.opacity(0.9))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    if let message = viewModel.savedMessage {
+                        Label(message, systemImage: "checkmark.circle.fill")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Color.nexoPurple)
+                    }
+
+                    Button {
+                        Task { await viewModel.save() }
+                    } label: {
+                        HStack(spacing: 9) {
+                            if viewModel.isSaving {
+                                ProgressView().tint(.black)
+                            } else {
+                                Image(systemName: "checkmark")
+                            }
+                            Text(viewModel.isSaving ? "Сохраняем…" : "Сохранить настройки")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                        .background(
+                            LinearGradient(
+                                colors: [Color.nexoPlatinum, Color.nexoSilver],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            in: Capsule()
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(viewModel.isLoading || viewModel.isSaving)
+                    .opacity(viewModel.isLoading ? 0.6 : 1)
+                    .padding(.top, 3)
+                    .padding(.bottom, 28)
                 }
                 .padding(.horizontal, 20)
             }
         }
-        .navigationTitle("Безопасность").navigationBarTitleDisplayMode(.inline).toolbarBackground(.hidden, for: .navigationBar)
+        .task { await viewModel.load() }
+        .navigationTitle("Конфиденциальность")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+    }
+
+    private var privacyDivider: some View {
+        Rectangle()
+            .fill(.white.opacity(0.075))
+            .frame(height: 1)
+            .padding(.leading, 52)
+    }
+
+    private func visibilityRow(
+        title: String,
+        subtitle: String,
+        symbol: String,
+        selection: Binding<NEXOPrivacyVisibility>
+    ) -> some View {
+        HStack(spacing: 11) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Color.nexoPurple)
+                .frame(width: 40, height: 40)
+                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                Text(subtitle).font(.system(size: 10)).foregroundStyle(.white.opacity(0.42))
+            }
+            Spacer(minLength: 3)
+            Picker(title, selection: selection) {
+                ForEach(NEXOPrivacyVisibility.allCases) { option in
+                    Text(option.title).tag(option)
+                }
+            }
+            .pickerStyle(.menu)
+            .tint(.white.opacity(0.86))
+            .labelsHidden()
+            .fixedSize()
+        }
+        .padding(.vertical, 12)
     }
 
     private func privacyCard(symbol: String, title: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(title, systemImage: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-            Text(detail).font(.system(size: 12)).foregroundStyle(.white.opacity(0.57)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+            Label(title, systemImage: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white)
+            Text(detail)
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.57))
+                .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading).padding(17).nexoGlassSurface(cornerRadius: 20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(17)
+        .nexoGlassSurface(cornerRadius: 20)
     }
 }
 
