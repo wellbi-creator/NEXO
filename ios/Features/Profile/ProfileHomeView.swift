@@ -32,8 +32,8 @@ final class ProfileViewModel: ObservableObject {
                 .execute()
                 .value
             profile = loaded
-            avatarURL = Self.publicMediaURL(for: loaded.avatarStoragePath)
-            bannerURL = Self.publicMediaURL(for: loaded.bannerStoragePath)
+            avatarURL = try await Self.signedMediaURL(for: loaded.avatarStoragePath, client: supabase)
+            bannerURL = try await Self.signedMediaURL(for: loaded.bannerStoragePath, client: supabase)
         } catch {
             errorMessage = "Не удалось загрузить профиль. Проверь подключение и попробуй ещё раз."
         }
@@ -66,8 +66,11 @@ final class ProfileViewModel: ObservableObject {
                 : NEXOProfileMediaUpdate(avatarStoragePath: path, bannerStoragePath: profile?.bannerStoragePath)
             try await supabase.from("profiles").update(update).eq("id", value: user.id).execute()
 
-            if isBanner { bannerURL = Self.publicMediaURL(for: path) }
-            else { avatarURL = Self.publicMediaURL(for: path) }
+            let signedURL = try await supabase.storage
+                .from("profile-media")
+                .createSignedURL(path: path, expiresIn: 3600)
+            if isBanner { bannerURL = signedURL }
+            else { avatarURL = signedURL }
             if let current = profile {
                 profile = NEXOProfile(
                     id: current.id,
@@ -85,10 +88,11 @@ final class ProfileViewModel: ObservableObject {
         }
     }
 
-    private static func publicMediaURL(for path: String?) -> URL? {
+    private static func signedMediaURL(for path: String?, client: SupabaseClient) async throws -> URL? {
         guard let path else { return nil }
-        let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
-        return URL(string: "https://hobeobaomigyiinpudnc.supabase.co/storage/v1/object/public/profile-media/\(encoded)")
+        return try await client.storage
+            .from("profile-media")
+            .createSignedURL(path: path, expiresIn: 3600)
     }
 
     func saveProfile(username: String, displayName: String, bio: String) async -> Bool {
