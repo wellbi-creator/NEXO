@@ -2,6 +2,8 @@ import SwiftUI
 
 struct WelcomeView: View {
     @ObservedObject var viewModel: AuthViewModel
+    @State private var hasAcceptedDocuments = false
+    @State private var selectedLegalDocument: NEXOLegalDocument?
 
     var body: some View {
         ZStack {
@@ -43,7 +45,7 @@ struct WelcomeView: View {
 
                 VStack(spacing: 16) {
                     Button {
-                        Task { await viewModel.signInWithGoogle() }
+                        Task { await viewModel.signInWithGoogle(acceptedLegalDocuments: hasAcceptedDocuments) }
                     } label: {
                         HStack(spacing: 12) {
                             if viewModel.isLoading {
@@ -62,7 +64,36 @@ struct WelcomeView: View {
                         .frame(height: 58)
                         .background(.white, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
                     }
-                    .disabled(viewModel.isLoading)
+                    .disabled(viewModel.isLoading || !hasAcceptedDocuments)
+
+                    Button {
+                        hasAcceptedDocuments.toggle()
+                    } label: {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: hasAcceptedDocuments ? "checkmark.square.fill" : "square")
+                                .font(.system(size: 19, weight: .medium))
+                                .foregroundStyle(hasAcceptedDocuments ? Color.nexoPurple : .white.opacity(0.55))
+                            Text("Я прочитал(а) документы и согласен(на) с обработкой данных.")
+                                .font(.system(size: 12))
+                                .foregroundStyle(.white.opacity(0.7))
+                                .multilineTextAlignment(.leading)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    HStack(spacing: 5) {
+                        Button("Политика конфиденциальности") {
+                            selectedLegalDocument = .privacy
+                        }
+                        Text("·").foregroundStyle(.white.opacity(0.35))
+                        Button("Обработка данных") {
+                            selectedLegalDocument = .processing
+                        }
+                    }
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Color.nexoSilver)
 
                     if let message = viewModel.errorMessage {
                         Text(message)
@@ -72,11 +103,10 @@ struct WelcomeView: View {
                             .padding(.horizontal, 12)
                     }
 
-                    Text("Продолжая, ты соглашаешься с условиями использования и политикой конфиденциальности NEXO.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.38))
+                    Text("Чтобы продолжить, ознакомься с документами и подтверди согласие.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.35))
                         .multilineTextAlignment(.center)
-                        .lineSpacing(3)
                         .padding(.horizontal, 12)
                 }
                 .padding(22)
@@ -88,6 +118,9 @@ struct WelcomeView: View {
                 .padding(.horizontal, 22)
                 .padding(.bottom, 24)
             }
+        }
+        .sheet(item: $selectedLegalDocument) { document in
+            NEXOLegalDocumentsView(document: document)
         }
     }
 

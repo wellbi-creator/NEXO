@@ -1,11 +1,15 @@
 import Combine
 import Foundation
 @preconcurrency import Supabase
+import PhotosUI
+import UIKit
 import SwiftUI
 
 @MainActor
 final class ProfileViewModel: ObservableObject {
     @Published private(set) var profile: NEXOProfile?
+    @Published private(set) var avatarURL: URL?
+    @Published private(set) var bannerURL: URL?
     @Published private(set) var isLoading = false
     @Published private(set) var isSaving = false
     @Published var errorMessage: String?
@@ -28,9 +32,67 @@ final class ProfileViewModel: ObservableObject {
                 .execute()
                 .value
             profile = loaded
+            avatarURL = try await Self.signedMediaURL(for: loaded.avatarStoragePath, client: supabase)
+            bannerURL = try await Self.signedMediaURL(for: loaded.bannerStoragePath, client: supabase)
         } catch {
             errorMessage = "Не удалось загрузить профиль. Проверь подключение и попробуй ещё раз."
         }
+    }
+
+    func uploadProfileImage(_ data: Data, isBanner: Bool) async -> Bool {
+        guard !isSaving, let image = UIImage(data: data), let cgImage = image.cgImage else { return false }
+        isSaving = true
+        errorMessage = nil
+        defer { isSaving = false }
+
+        do {
+            let user = try await supabase.auth.session.user
+            let maxDimension: CGFloat = isBanner ? 1800 : 1200
+            let scale = min(1, maxDimension / max(image.size.width, image.size.height))
+            let targetSize = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            let renderer = UIGraphicsImageRenderer(size: targetSize)
+            let jpeg = renderer.jpegData(withCompressionQuality: 0.84) { _ in
+                UIImage(cgImage: cgImage, scale: image.scale, orientation: image.imageOrientation)
+                    .draw(in: CGRect(origin: .zero, size: targetSize))
+            }
+            let kind = isBanner ? "banner" : "avatar"
+            let path = "\(user.id.uuidString)/\(kind)-\(UUID().uuidString).jpg"
+            try await supabase.storage
+                .from("profile-media")
+                .upload(path: path, file: jpeg, options: FileOptions(contentType: "image/jpeg", upsert: false))
+
+            let update = isBanner
+                ? NEXOProfileMediaUpdate(avatarStoragePath: profile?.avatarStoragePath, bannerStoragePath: path)
+                : NEXOProfileMediaUpdate(avatarStoragePath: path, bannerStoragePath: profile?.bannerStoragePath)
+            try await supabase.from("profiles").update(update).eq("id", value: user.id).execute()
+
+            let signedURL = try await supabase.storage
+                .from("profile-media")
+                .createSignedURL(path: path, expiresIn: 3600)
+            if isBanner { bannerURL = signedURL }
+            else { avatarURL = signedURL }
+            if let current = profile {
+                profile = NEXOProfile(
+                    id: current.id,
+                    username: current.username,
+                    displayName: current.displayName,
+                    bio: current.bio,
+                    avatarStoragePath: isBanner ? current.avatarStoragePath : path,
+                    bannerStoragePath: isBanner ? path : current.bannerStoragePath
+                )
+            }
+            return true
+        } catch {
+            errorMessage = "Не удалось загрузить изображение. Попробуй ещё раз."
+            return false
+        }
+    }
+
+    private static func signedMediaURL(for path: String?, client: SupabaseClient) async throws -> URL? {
+        guard let path else { return nil }
+        return try await client.storage
+            .from("profile-media")
+            .createSignedURL(path: path, expiresIn: 3600)
     }
 
     func saveProfile(username: String, displayName: String, bio: String) async -> Bool {
@@ -79,7 +141,9 @@ final class ProfileViewModel: ObservableObject {
                 id: user.id,
                 username: cleanUsername,
                 displayName: cleanName,
-                bio: cleanBio
+                bio: cleanBio,
+                avatarStoragePath: profile?.avatarStoragePath,
+                bannerStoragePath: profile?.bannerStoragePath
             )
             return true
         } catch {
@@ -94,12 +158,16 @@ struct NEXOProfile: Codable, Sendable, Identifiable {
     let username: String?
     let displayName: String
     let bio: String
+    let avatarStoragePath: String?
+    let bannerStoragePath: String?
 
     enum CodingKeys: String, CodingKey {
         case id
         case username
         case displayName = "display_name"
         case bio
+        case avatarStoragePath = "avatar_storage_path"
+        case bannerStoragePath = "banner_storage_path"
     }
 }
 
@@ -115,11 +183,23 @@ struct NEXOProfileUpdate: Encodable, Sendable {
     }
 }
 
+private struct NEXOProfileMediaUpdate: Encodable, Sendable {
+    let avatarStoragePath: String?
+    let bannerStoragePath: String?
+
+    enum CodingKeys: String, CodingKey {
+        case avatarStoragePath = "avatar_storage_path"
+        case bannerStoragePath = "banner_storage_path"
+    }
+}
+
 struct ProfileHomeView: View {
     @ObservedObject var authViewModel: AuthViewModel
     @StateObject private var profileViewModel = ProfileViewModel()
     @State private var isEditorPresented = false
     @State private var isSettingsPresented = false
+    @State private var avatarPickerItem: PhotosPickerItem?
+    @State private var bannerPickerItem: PhotosPickerItem?
 
     private var displayName: String {
         profileViewModel.profile?.displayName ?? "Твой профиль"
@@ -135,7 +215,7 @@ struct ProfileHomeView: View {
 
                     profileHero
 
-                    accountCard
+                    settingsCard
 
                     if profileViewModel.isLoading {
                         ProgressView().tint(.white).padding(.vertical, 8)
@@ -156,6 +236,18 @@ struct ProfileHomeView: View {
         }
         .task {
             await profileViewModel.loadProfile()
+        }
+        .onChange(of: avatarPickerItem) { _, item in
+            Task {
+                guard let data = try? await item?.loadTransferable(type: Data.self) else { return }
+                _ = await profileViewModel.uploadProfileImage(data, isBanner: false)
+            }
+        }
+        .onChange(of: bannerPickerItem) { _, item in
+            Task {
+                guard let data = try? await item?.loadTransferable(type: Data.self) else { return }
+                _ = await profileViewModel.uploadProfileImage(data, isBanner: true)
+            }
         }
         .sheet(isPresented: $isEditorPresented) {
             ProfileEditSheet(viewModel: profileViewModel)
@@ -197,15 +289,15 @@ struct ProfileHomeView: View {
             Spacer()
 
             Button {
-                isSettingsPresented = true
+                isEditorPresented = true
             } label: {
-                Image(systemName: "gearshape.fill")
+                Image(systemName: "pencil")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
                     .nexoGlassCircle(size: 46)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Настройки")
+            .accessibilityLabel("Изменить профиль")
         }
     }
 
@@ -237,11 +329,28 @@ struct ProfileHomeView: View {
                     }
                     .frame(height: 116)
                     .clipped()
+                    .overlay {
+                        if let url = profileViewModel.bannerURL {
+                            AsyncImage(url: url) { image in
+                                image.resizable().scaledToFill()
+                            } placeholder: {
+                                Color.clear
+                            }
+                            .frame(height: 116)
+                            .clipped()
+                        }
+                    }
 
-                Image(systemName: "sparkle")
-                    .font(.system(size: 17, weight: .light))
-                    .foregroundStyle(.white.opacity(0.72))
-                    .padding(17)
+                PhotosPicker(selection: $bannerPickerItem, matching: .images) {
+                    Image(systemName: "camera.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(11)
+                        .background(.black.opacity(0.34), in: Circle())
+                        .overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 0.8))
+                        .padding(12)
+                }
+                .accessibilityLabel("Изменить обложку")
             }
 
             VStack(spacing: 11) {
@@ -265,15 +374,39 @@ struct ProfileHomeView: View {
                             )
                         }
 
-                    Image(systemName: "person.crop.circle.fill")
-                        .font(.system(size: 72, weight: .ultraLight))
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [.white, Color.nexoSilver.opacity(0.56)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
+                    if let url = profileViewModel.avatarURL {
+                        AsyncImage(url: url) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            Image(systemName: "person.crop.circle.fill")
+                                .font(.system(size: 72, weight: .ultraLight))
+                                .foregroundStyle(.white.opacity(0.7))
+                        }
+                        .frame(width: 100, height: 100)
+                        .clipShape(Circle())
+                    } else {
+                        Image(systemName: "person.crop.circle.fill")
+                            .font(.system(size: 72, weight: .ultraLight))
+                            .foregroundStyle(
+                                LinearGradient(
+                                    colors: [.white, Color.nexoSilver.opacity(0.56)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
                             )
-                        )
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    PhotosPicker(selection: $avatarPickerItem, matching: .images) {
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 31, height: 31)
+                            .background(Color.nexoPurple, in: Circle())
+                            .overlay(Circle().strokeBorder(.white.opacity(0.75), lineWidth: 1))
+                    }
+                    .offset(x: -3, y: -3)
+                    .accessibilityLabel("Изменить аватар")
                 }
                 .offset(y: -48)
                 .padding(.bottom, -43)
@@ -302,19 +435,9 @@ struct ProfileHomeView: View {
                     .frame(maxWidth: 270)
                     .padding(.top, 2)
 
-                Button {
-                    isEditorPresented = true
-                } label: {
-                    Label("Изменить профиль", systemImage: "pencil")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 18)
-                        .frame(height: 40)
-                        .background(.white.opacity(0.09), in: Capsule())
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.17), lineWidth: 0.8))
+                if profileViewModel.isSaving {
+                    ProgressView().tint(.white).padding(.top, 5)
                 }
-                .buttonStyle(.plain)
-                .padding(.top, 7)
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 18)
@@ -323,64 +446,33 @@ struct ProfileHomeView: View {
         .nexoGlassSurface(cornerRadius: 27)
     }
 
-    private var accountCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("АККАУНТ")
-                    .font(.system(size: 10, weight: .bold))
-                    .tracking(2.2)
-                    .foregroundStyle(.white.opacity(0.42))
-                Spacer()
-                Image(systemName: "lock.shield")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(0.42))
-            }
-
-            HStack(spacing: 12) {
-                Image(systemName: "envelope.fill")
-                    .font(.system(size: 15))
-                    .foregroundStyle(.white.opacity(0.82))
-                    .frame(width: 38, height: 38)
-                    .background(.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 13))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Электронная почта")
+    private var settingsCard: some View {
+        Button {
+            isSettingsPresented = true
+        } label: {
+            HStack(spacing: 13) {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Color.nexoPurple)
+                    .frame(width: 42, height: 42)
+                    .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Настройки")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                    Text("Конфиденциальность, уведомления и аккаунт")
                         .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.42))
-                    Text(authViewModel.email ?? "Google аккаунт")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.86))
-                        .lineLimit(1)
+                        .foregroundStyle(.white.opacity(0.43))
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "checkmark.seal.fill")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Color.nexoPurple.opacity(0.95))
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.3))
             }
-
-            Rectangle()
-                .fill(.white.opacity(0.08))
-                .frame(height: 1)
-
-            Button {
-                Task { await authViewModel.signOut() }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "rectangle.portrait.and.arrow.right")
-                        .font(.system(size: 14, weight: .medium))
-                    Text("Выйти из аккаунта")
-                        .font(.system(size: 14, weight: .medium))
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.32))
-                }
-                .foregroundStyle(Color.red.opacity(0.88))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            .padding(15)
+            .nexoGlassSurface(cornerRadius: 19)
         }
-        .padding(19)
-        .nexoGlassSurface(cornerRadius: 23)
+        .buttonStyle(.plain)
     }
 }
 

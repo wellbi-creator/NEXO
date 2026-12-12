@@ -2,7 +2,10 @@ import SwiftUI
 @preconcurrency import Supabase
 
 private enum NEXOSettingsDestination: String, Hashable {
+    case authorizations
     case privacy
+    case privacyDocument
+    case processingDocument
     case about
 }
 
@@ -29,26 +32,30 @@ struct NEXOSettingsHomeView: View {
                             Text("Настройки").font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(.white)
                         }
                         .padding(.top, 14)
-                        accountCard
+                        NavigationLink(value: NEXOSettingsDestination.authorizations) {
+                            accountCard
+                        }
+                        .buttonStyle(.plain)
                         VStack(alignment: .leading, spacing: 10) {
                             sectionLabel("УВЕДОМЛЕНИЯ")
-                            notificationToggle(title: "Звук", subtitle: "Звуковое сопровождение уведомлений", isOn: $soundEnabled, symbol: "speaker.wave.2.fill")
-                            notificationToggle(title: "Предпросмотр сообщений", subtitle: "Показывать текст в уведомлениях", isOn: $previewEnabled, symbol: "text.bubble.fill")
-                            notificationToggle(title: "Вибрация", subtitle: "Тактильный отклик при уведомлениях", isOn: $vibrationEnabled, symbol: "iphone.radiowaves.left.and.right")
-                            Text("Настройки сохраняются на этом устройстве. Доставка push-уведомлений в фоне появится после подключения APNs.")
+                            notificationToggle(title: "Звук", subtitle: "Звук при новых сообщениях", isOn: $soundEnabled, symbol: "speaker.wave.2.fill")
+                            notificationToggle(title: "Предпросмотр сообщений", subtitle: "Текст сообщений в уведомлениях", isOn: $previewEnabled, symbol: "text.bubble.fill")
+                            notificationToggle(title: "Вибрация", subtitle: "Вибрация при уведомлениях", isOn: $vibrationEnabled, symbol: "iphone.radiowaves.left.and.right")
+                            Text("Параметры действуют на этом устройстве. Фоновые уведомления появятся позже.")
                                 .font(.system(size: 11)).foregroundStyle(.white.opacity(0.38)).lineSpacing(3).padding(.horizontal, 3)
-                        }
-                        VStack(alignment: .leading, spacing: 10) {
-                            sectionLabel("АККАУНТ")
-                            settingsRow(title: "Данные профиля", subtitle: "Имя, username и описание", symbol: "person.crop.circle", tint: Color.nexoPurple) {
-                                dismiss()
-                                onEditProfile()
-                            }
                         }
                         VStack(alignment: .leading, spacing: 10) {
                             sectionLabel("КОНФИДЕНЦИАЛЬНОСТЬ")
                             NavigationLink(value: NEXOSettingsDestination.privacy) {
-                                settingsRowContent(title: "Конфиденциальность и безопасность", subtitle: "Как защищаются данные и переписки", symbol: "lock.shield", tint: Color.nexoPurple)
+                                settingsRowContent(title: "Настройки приватности", subtitle: "Кто видит профиль и активность", symbol: "lock.shield", tint: Color.nexoPurple)
+                            }
+                            .buttonStyle(.plain)
+                            NavigationLink(value: NEXOSettingsDestination.privacyDocument) {
+                                settingsRowContent(title: "Политика конфиденциальности", subtitle: "Как используются и хранятся данные", symbol: "doc.text", tint: Color.white.opacity(0.82))
+                            }
+                            .buttonStyle(.plain)
+                            NavigationLink(value: NEXOSettingsDestination.processingDocument) {
+                                settingsRowContent(title: "Обработка данных", subtitle: "Согласие и права пользователя", symbol: "doc.text.magnifyingglass", tint: Color.white.opacity(0.82))
                             }
                             .buttonStyle(.plain)
                         }
@@ -88,7 +95,10 @@ struct NEXOSettingsHomeView: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .navigationDestination(for: NEXOSettingsDestination.self) { destination in
                 switch destination {
+                case .authorizations: NEXOAuthorizationsView()
                 case .privacy: NEXOPrivacySettingsView()
+                case .privacyDocument: NEXOLegalDocumentsView(document: .privacy)
+                case .processingDocument: NEXOLegalDocumentsView(document: .processing)
                 case .about: NEXOAboutView()
                 }
             }
@@ -107,17 +117,17 @@ struct NEXOSettingsHomeView: View {
 
     private var accountCard: some View {
         HStack(spacing: 13) {
-            Image(systemName: "person.crop.circle.fill")
-                .font(.system(size: 43, weight: .ultraLight))
-                .foregroundStyle(LinearGradient(colors: [.white, Color.nexoSilver.opacity(0.5)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Image(systemName: "key.horizontal.fill")
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(Color.nexoPurple)
                 .frame(width: 54, height: 54)
                 .background(.white.opacity(0.06), in: Circle())
             VStack(alignment: .leading, spacing: 4) {
-                Text("Твой аккаунт").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                Text(email ?? "Аккаунт NEXO").font(.system(size: 12)).foregroundStyle(.white.opacity(0.48)).lineLimit(1)
+                Text("Авторизации").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                Text("Способ входа, устройство и время").font(.system(size: 12)).foregroundStyle(.white.opacity(0.48)).lineLimit(1)
             }
             Spacer(minLength: 0)
-            Image(systemName: "checkmark.seal.fill").font(.system(size: 17)).foregroundStyle(Color.nexoPurple)
+            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.35))
         }
         .padding(17)
         .nexoGlassSurface(cornerRadius: 22)
@@ -389,7 +399,7 @@ private struct NEXOPrivacySettingsView: View {
                     .padding(15)
                     .nexoGlassSurface(cornerRadius: 19)
 
-                    Text("Выборы сохраняются в твоём аккаунте. Правило видимости профиля уже учитывается сервером; применение настроек статуса, последнего посещения и активности будет подключено к соответствующим функциям отдельно.")
+                    Text("Настройки профиля уже действуют. Некоторые параметры статуса и активности пока не влияют на видимость.")
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.4))
                         .lineSpacing(4)
@@ -540,5 +550,116 @@ private struct NEXOAboutView: View {
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("О приложении").navigationBarTitleDisplayMode(.inline).toolbarBackground(.hidden, for: .navigationBar)
+    }
+}
+ 
+private struct NEXOAuthEvent: Decodable, Identifiable, Sendable {
+    let id: UUID
+    let provider: String
+    let deviceName: String
+    let osVersion: String
+    let createdAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case provider
+        case deviceName = "device_name"
+        case osVersion = "os_version"
+        case createdAt = "created_at"
+    }
+}
+
+@MainActor
+private final class NEXOAuthorizationsViewModel: ObservableObject {
+    @Published private(set) var events: [NEXOAuthEvent] = []
+    @Published private(set) var isLoading = false
+    @Published var errorMessage: String?
+
+    func load() async {
+        guard !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let user = try await NEXOSupabase.client.auth.session.user
+            events = try await NEXOSupabase.client
+                .from("user_auth_events")
+                .select()
+                .eq("user_id", value: user.id)
+                .order("created_at", ascending: false)
+                .limit(30)
+                .execute()
+                .value
+        } catch {
+            errorMessage = "Не удалось загрузить историю входов."
+        }
+    }
+}
+
+private struct NEXOAuthorizationsView: View {
+    @StateObject private var viewModel = NEXOAuthorizationsViewModel()
+
+    var body: some View {
+        ZStack {
+            NEXOAtmosphereBackground()
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Последние входы")
+                        .font(.system(size: 25, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .padding(.top, 18)
+                    Text("Последние входы в аккаунт.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.5))
+                    if viewModel.isLoading && viewModel.events.isEmpty {
+                        ProgressView().tint(.white).padding(.top, 20)
+                    }
+                    ForEach(viewModel.events) { event in
+                        HStack(spacing: 13) {
+                            Image(systemName: "iphone")
+                                .font(.system(size: 20, weight: .medium))
+                                .foregroundStyle(Color.nexoPurple)
+                                .frame(width: 46, height: 46)
+                                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(event.provider)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                Text(event.deviceName)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.white.opacity(0.62))
+                                Text(event.osVersion)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.white.opacity(0.38))
+                            }
+                            Spacer(minLength: 4)
+                            VStack(alignment: .trailing, spacing: 4) {
+                                Text(event.createdAt, style: .date)
+                                Text(event.createdAt, style: .time)
+                            }
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.48))
+                        }
+                        .padding(14)
+                        .nexoGlassSurface(cornerRadius: 18)
+                    }
+                    if viewModel.events.isEmpty && !viewModel.isLoading {
+                        Text("Здесь появятся твои следующие входы.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.white.opacity(0.48))
+                            .padding(16)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .nexoGlassSurface(cornerRadius: 18)
+                    }
+                    if let error = viewModel.errorMessage {
+                        Text(error).font(.system(size: 12)).foregroundStyle(.red.opacity(0.9))
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 30)
+            }
+        }
+        .task { await viewModel.load() }
+        .navigationTitle("Авторизации")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

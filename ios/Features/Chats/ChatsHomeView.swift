@@ -62,29 +62,19 @@ struct MainTabView: View {
     @ObservedObject var authViewModel: AuthViewModel
     @State private var selectedChat: NEXOChatDestination?
     @State private var selectedTab: NEXOMainTab = .chats
+    @Namespace private var tabAnimation
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            ChatsHomeView(onOpenConversation: openChat, onOpenGroup: openGroup)
-                .tag(NEXOMainTab.chats)
-
-            ContactsHomeView(onOpenConversation: openChat)
-                .tag(NEXOMainTab.contacts)
-
-            NEXOCallHomeView()
-                .tag(NEXOMainTab.calls)
-
-            NEXOActivityHomeView()
-                .tag(NEXOMainTab.activity)
-
-            ProfileHomeView(authViewModel: authViewModel)
-                .tag(NEXOMainTab.profile)
+        ZStack {
+            activeTabView
+                .id(selectedTab)
+                .transition(.opacity.combined(with: .scale(scale: 0.985)))
         }
-        .toolbar(.hidden, for: .tabBar)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             navigationDock
         }
-        .animation(.spring(response: 0.34, dampingFraction: 0.8), value: selectedTab)
+        .animation(.spring(response: 0.42, dampingFraction: 0.86), value: selectedTab)
         .sheet(item: $selectedChat) { chat in
             NEXOChatRoomView(conversationID: chat.id, title: chat.title, isGroup: chat.isGroup)
                 .presentationDragIndicator(.visible)
@@ -92,47 +82,26 @@ struct MainTabView: View {
         }
     }
 
+    @ViewBuilder
+    private var activeTabView: some View {
+        switch selectedTab {
+        case .chats:
+            ChatsHomeView(onOpenConversation: openChat, onOpenGroup: openGroup)
+        case .contacts:
+            ContactsHomeView(onOpenConversation: openChat)
+        case .calls:
+            NEXOCallHomeView()
+        case .activity:
+            NEXOActivityHomeView()
+        case .profile:
+            ProfileHomeView(authViewModel: authViewModel)
+        }
+    }
+
     private var navigationDock: some View {
         HStack(spacing: 5) {
             ForEach(NEXOMainTab.allCases) { tab in
-                let isSelected = selectedTab == tab
-
-                Button {
-                    selectedTab = tab
-                } label: {
-                    VStack(spacing: 5) {
-                        Image(systemName: tab.symbol)
-                            .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
-                            .symbolRenderingMode(.hierarchical)
-
-                        Text(tab.title)
-                            .font(.system(size: 9, weight: isSelected ? .semibold : .medium))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                    .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.58))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background {
-                        if isSelected {
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color.nexoPurple.opacity(0.38), Color.nexoPurple.opacity(0.14)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                                .overlay {
-                                    Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 0.7)
-                                }
-                        }
-                    }
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(tab.title)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                NEXOMainTabButton(tab: tab, selectedTab: $selectedTab, namespace: tabAnimation)
             }
         }
         .padding(7)
@@ -181,6 +150,73 @@ private struct NEXOPlaceholderTab: View {
                     .frame(maxWidth: 280)
             }
             .padding(28)
+        }
+    }
+}
+
+private struct NEXOMainTabButton: View {
+    let tab: NEXOMainTab
+    @Binding var selectedTab: NEXOMainTab
+    let namespace: Namespace.ID
+
+    private var isSelected: Bool {
+        selectedTab == tab
+    }
+
+    var body: some View {
+        Button {
+            selectedTab = tab
+        } label: {
+            tabContent
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var tabContent: some View {
+        VStack(spacing: 5) {
+            tabIcon
+            tabTitle
+        }
+        .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.58))
+        .frame(maxWidth: .infinity)
+        .frame(height: 54)
+        .background(selectedBackground)
+        .contentShape(Capsule())
+    }
+
+    private var tabIcon: some View {
+        Image(systemName: tab.symbol)
+            .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
+            .symbolRenderingMode(.hierarchical)
+    }
+
+    private var tabTitle: some View {
+        Text(tab.title)
+            .font(.system(size: 9, weight: isSelected ? .semibold : .medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+    }
+
+    @ViewBuilder
+    private var selectedBackground: some View {
+        if isSelected {
+            Capsule()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.nexoPurple.opacity(0.38),
+                            Color.nexoPurple.opacity(0.14)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .matchedGeometryEffect(id: "nexo-selected-tab", in: namespace)
+                .overlay {
+                    Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 0.7)
+                }
         }
     }
 }
