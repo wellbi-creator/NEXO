@@ -101,45 +101,7 @@ struct MainTabView: View {
     private var navigationDock: some View {
         HStack(spacing: 5) {
             ForEach(NEXOMainTab.allCases) { tab in
-                let isSelected = selectedTab == tab
-
-                Button {
-                    selectedTab = tab
-                } label: {
-                    VStack(spacing: 5) {
-                        Image(systemName: tab.symbol)
-                            .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
-                            .symbolRenderingMode(.hierarchical)
-
-                        Text(tab.title)
-                            .font(.system(size: 9, weight: isSelected ? .semibold : .medium))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                    .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.58))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background {
-                        if isSelected {
-                            Capsule()
-                                .matchedGeometryEffect(id: "nexo-selected-tab", in: tabAnimation)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color.nexoPurple.opacity(0.38), Color.nexoPurple.opacity(0.14)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                                .overlay {
-                                    Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 0.7)
-                                }
-                        }
-                    }
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(tab.title)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                NEXOMainTabButton(tab: tab, selectedTab: $selectedTab, namespace: tabAnimation)
             }
         }
         .padding(7)
@@ -188,6 +150,73 @@ private struct NEXOPlaceholderTab: View {
                     .frame(maxWidth: 280)
             }
             .padding(28)
+        }
+    }
+}
+
+private struct NEXOMainTabButton: View {
+    let tab: NEXOMainTab
+    @Binding var selectedTab: NEXOMainTab
+    let namespace: Namespace.ID
+
+    private var isSelected: Bool {
+        selectedTab == tab
+    }
+
+    var body: some View {
+        Button {
+            selectedTab = tab
+        } label: {
+            tabContent
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var tabContent: some View {
+        VStack(spacing: 5) {
+            tabIcon
+            tabTitle
+        }
+        .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.58))
+        .frame(maxWidth: .infinity)
+        .frame(height: 54)
+        .background(selectedBackground)
+        .contentShape(Capsule())
+    }
+
+    private var tabIcon: some View {
+        Image(systemName: tab.symbol)
+            .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
+            .symbolRenderingMode(.hierarchical)
+    }
+
+    private var tabTitle: some View {
+        Text(tab.title)
+            .font(.system(size: 9, weight: isSelected ? .semibold : .medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+    }
+
+    @ViewBuilder
+    private var selectedBackground: some View {
+        if isSelected {
+            Capsule()
+                .matchedGeometryEffect(id: "nexo-selected-tab", in: namespace)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.nexoPurple.opacity(0.38),
+                            Color.nexoPurple.opacity(0.14)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .overlay {
+                    Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 0.7)
+                }
         }
     }
 }
