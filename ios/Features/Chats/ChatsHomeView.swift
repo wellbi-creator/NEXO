@@ -203,7 +203,6 @@ private struct NEXOMainTabButton: View {
     private var selectedBackground: some View {
         if isSelected {
             Capsule()
-                .matchedGeometryEffect(id: "nexo-selected-tab", in: namespace)
                 .fill(
                     LinearGradient(
                         colors: [
@@ -214,6 +213,7 @@ private struct NEXOMainTabButton: View {
                         endPoint: .bottom
                     )
                 )
+                .matchedGeometryEffect(id: "nexo-selected-tab", in: namespace)
                 .overlay {
                     Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 0.7)
                 }
