@@ -2,6 +2,7 @@ import Combine
 import Foundation
 @preconcurrency import Supabase
 import PhotosUI
+import UIKit
 import SwiftUI
 
 @MainActor
