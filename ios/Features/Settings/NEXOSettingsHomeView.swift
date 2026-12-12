@@ -4,6 +4,8 @@ import SwiftUI
 private enum NEXOSettingsDestination: String, Hashable {
     case authorizations
     case privacy
+    case privacyDocument
+    case processingDocument
     case about
 }
 
@@ -45,7 +47,15 @@ struct NEXOSettingsHomeView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             sectionLabel("КОНФИДЕНЦИАЛЬНОСТЬ")
                             NavigationLink(value: NEXOSettingsDestination.privacy) {
-                                settingsRowContent(title: "Конфиденциальность и безопасность", subtitle: "Как защищаются данные и переписки", symbol: "lock.shield", tint: Color.nexoPurple)
+                                settingsRowContent(title: "Настройки приватности", subtitle: "Кто видит профиль и активность", symbol: "lock.shield", tint: Color.nexoPurple)
+                            }
+                            .buttonStyle(.plain)
+                            NavigationLink(value: NEXOSettingsDestination.privacyDocument) {
+                                settingsRowContent(title: "Политика конфиденциальности", subtitle: "Как используются и хранятся данные", symbol: "doc.text", tint: Color.white.opacity(0.82))
+                            }
+                            .buttonStyle(.plain)
+                            NavigationLink(value: NEXOSettingsDestination.processingDocument) {
+                                settingsRowContent(title: "Обработка данных", subtitle: "Согласие и права пользователя", symbol: "doc.text.magnifyingglass", tint: Color.white.opacity(0.82))
                             }
                             .buttonStyle(.plain)
                         }
@@ -87,6 +97,8 @@ struct NEXOSettingsHomeView: View {
                 switch destination {
                 case .authorizations: NEXOAuthorizationsView()
                 case .privacy: NEXOPrivacySettingsView()
+                case .privacyDocument: NEXOLegalDocumentsView(document: .privacy)
+                case .processingDocument: NEXOLegalDocumentsView(document: .processing)
                 case .about: NEXOAboutView()
                 }
             }
