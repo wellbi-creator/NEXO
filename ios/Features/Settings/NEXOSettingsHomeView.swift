@@ -44,6 +44,7 @@ struct NEXOSettingsHomeView: View {
                             Text("Параметры действуют на этом устройстве. Фоновые уведомления появятся позже.")
                                 .font(.system(size: 11)).foregroundStyle(.white.opacity(0.38)).lineSpacing(3).padding(.horizontal, 3)
                         }
+                        NEXOGlassAppearanceSettings()
                         VStack(alignment: .leading, spacing: 10) {
                             sectionLabel("КОНФИДЕНЦИАЛЬНОСТЬ")
                             NavigationLink(value: NEXOSettingsDestination.privacy) {
@@ -661,5 +662,76 @@ private struct NEXOAuthorizationsView: View {
         .task { await viewModel.load() }
         .navigationTitle("Авторизации")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+
+private struct NEXOGlassAppearanceSettings: View {
+    @AppStorage("nexo.appearance.glassLevel") private var storedLevel = NEXOGlassLevel.medium.rawValue
+
+    private var selectedLevel: NEXOGlassLevel {
+        NEXOGlassLevel(rawValue: storedLevel) ?? .medium
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            Text("ВНЕШНИЙ ВИД")
+                .font(.system(size: 10, weight: .bold))
+                .tracking(2)
+                .foregroundStyle(.white.opacity(0.38))
+                .padding(.horizontal, 3)
+
+            VStack(spacing: 9) {
+                ForEach(NEXOGlassLevel.allCases) { level in
+                    Button {
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) {
+                            storedLevel = level.rawValue
+                        }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: level.symbol)
+                                .font(.system(size: 18, weight: .medium))
+                                .foregroundStyle(level == selectedLevel ? Color.nexoPurple : .white.opacity(0.7))
+                                .frame(width: 42, height: 42)
+                                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(level.title)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                Text(level.subtitle)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.white.opacity(0.46))
+                            }
+                            Spacer(minLength: 4)
+                            if level == selectedLevel {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(Color.nexoPurple)
+                            }
+                        }
+                        .padding(12)
+                        .background {
+                            if level == selectedLevel {
+                                RoundedRectangle(cornerRadius: 17, style: .continuous)
+                                    .fill(Color.nexoPurple.opacity(0.10))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 17, style: .continuous)
+                                            .strokeBorder(Color.nexoPurple.opacity(0.36), lineWidth: 0.9)
+                                    }
+                            }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(9)
+            .nexoGlassSurface(cornerRadius: 22)
+
+            Text("Изменения применяются сразу ко всем стеклянным элементам интерфейса.")
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.38))
+                .padding(.horizontal, 3)
+        }
     }
 }
