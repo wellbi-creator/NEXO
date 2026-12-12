@@ -25,7 +25,11 @@ final class AuthViewModel: ObservableObject {
         }
     }
 
-    func signInWithGoogle() async {
+    func signInWithGoogle(acceptedLegalDocuments: Bool) async {
+        guard acceptedLegalDocuments else {
+            errorMessage = "Для входа нужно подтвердить согласие с документами."
+            return
+        }
         guard !isLoading else { return }
         isLoading = true
         errorMessage = nil
@@ -66,8 +70,13 @@ final class AuthViewModel: ObservableObject {
                     email: session.user.email,
                     displayName: googleResult.user.profile?.name
                 )
+                try await recordLegalAcceptance(userID: session.user.id)
+                try await recordAuthorization(userID: session.user.id)
             } catch {
-                errorMessage = "Вход выполнен, но не удалось подготовить профиль. Попробуй перезапустить приложение."
+                try? await supabase.auth.signOut()
+                GIDSignIn.sharedInstance.signOut()
+                email = nil
+                errorMessage = "Не удалось сохранить согласие и данные входа. Попробуй ещё раз."
             }
         } catch is CancellationError {
             // A cancelled Google sign-in is a normal user action.
@@ -122,6 +131,27 @@ final class AuthViewModel: ObservableObject {
         } catch let error as PostgrestError where error.code == "23505" {
             // The row already exists; preserve the user's existing profile and settings.
         }
+    }
+
+    private func recordLegalAcceptance(userID: UUID) async throws {
+        try await supabase.from("user_consents").insert(
+            NEXOUserConsentRecord(
+                userID: userID,
+                privacyVersion: "2026-12-12-v1",
+                processingVersion: "2026-12-12-v1"
+            )
+        ).execute()
+    }
+
+    private func recordAuthorization(userID: UUID) async throws {
+        try await supabase.from("user_auth_events").insert(
+            NEXOAuthorizationEventRecord(
+                userID: userID,
+                provider: "Google",
+                deviceName: UIDevice.current.model,
+                osVersion: "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)"
+            )
+        ).execute()
     }
 
     private func emailName(from email: String?) -> String? {
@@ -196,5 +226,31 @@ private struct PrivacyFoundationRecord: Encodable, Sendable {
         case lastSeenVisibility = "last_seen_visibility"
         case activityVisibility = "activity_visibility"
         case showProfileVisitors = "show_profile_visitors"
+    }
+}
+
+private struct NEXOUserConsentRecord: Encodable, Sendable {
+    let userID: UUID
+    let privacyVersion: String
+    let processingVersion: String
+
+    enum CodingKeys: String, CodingKey {
+        case userID = "user_id"
+        case privacyVersion = "privacy_version"
+        case processingVersion = "processing_version"
+    }
+}
+
+private struct NEXOAuthorizationEventRecord: Encodable, Sendable {
+    let userID: UUID
+    let provider: String
+    let deviceName: String
+    let osVersion: String
+
+    enum CodingKeys: String, CodingKey {
+        case userID = "user_id"
+        case provider
+        case deviceName = "device_name"
+        case osVersion = "os_version"
     }
 }
