@@ -62,29 +62,50 @@ struct MainTabView: View {
     @ObservedObject var authViewModel: AuthViewModel
     @State private var selectedChat: NEXOChatDestination?
     @State private var selectedTab: NEXOMainTab = .chats
+    @Namespace private var tabAnimation
 
     var body: some View {
-        TabView(selection: $selectedTab) {
+        ZStack {
             ChatsHomeView(onOpenConversation: openChat, onOpenGroup: openGroup)
-                .tag(NEXOMainTab.chats)
+                .opacity(selectedTab == .chats ? 1 : 0)
+                .scaleEffect(selectedTab == .chats ? 1 : 0.985)
+                .zIndex(selectedTab == .chats ? 1 : 0)
+                .allowsHitTesting(selectedTab == .chats)
+                .accessibilityHidden(selectedTab != .chats)
 
             ContactsHomeView(onOpenConversation: openChat)
-                .tag(NEXOMainTab.contacts)
+                .opacity(selectedTab == .contacts ? 1 : 0)
+                .scaleEffect(selectedTab == .contacts ? 1 : 0.985)
+                .zIndex(selectedTab == .contacts ? 1 : 0)
+                .allowsHitTesting(selectedTab == .contacts)
+                .accessibilityHidden(selectedTab != .contacts)
 
             NEXOCallHomeView()
-                .tag(NEXOMainTab.calls)
+                .opacity(selectedTab == .calls ? 1 : 0)
+                .scaleEffect(selectedTab == .calls ? 1 : 0.985)
+                .zIndex(selectedTab == .calls ? 1 : 0)
+                .allowsHitTesting(selectedTab == .calls)
+                .accessibilityHidden(selectedTab != .calls)
 
             NEXOActivityHomeView()
-                .tag(NEXOMainTab.activity)
+                .opacity(selectedTab == .activity ? 1 : 0)
+                .scaleEffect(selectedTab == .activity ? 1 : 0.985)
+                .zIndex(selectedTab == .activity ? 1 : 0)
+                .allowsHitTesting(selectedTab == .activity)
+                .accessibilityHidden(selectedTab != .activity)
 
             ProfileHomeView(authViewModel: authViewModel)
-                .tag(NEXOMainTab.profile)
+                .opacity(selectedTab == .profile ? 1 : 0)
+                .scaleEffect(selectedTab == .profile ? 1 : 0.985)
+                .zIndex(selectedTab == .profile ? 1 : 0)
+                .allowsHitTesting(selectedTab == .profile)
+                .accessibilityHidden(selectedTab != .profile)
         }
-        .toolbar(.hidden, for: .tabBar)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             navigationDock
         }
-        .animation(.spring(response: 0.34, dampingFraction: 0.8), value: selectedTab)
+        .animation(.spring(response: 0.42, dampingFraction: 0.86), value: selectedTab)
         .sheet(item: $selectedChat) { chat in
             NEXOChatRoomView(conversationID: chat.id, title: chat.title, isGroup: chat.isGroup)
                 .presentationDragIndicator(.visible)
@@ -116,6 +137,7 @@ struct MainTabView: View {
                     .background {
                         if isSelected {
                             Capsule()
+                                .matchedGeometryEffect(id: "nexo-selected-tab", in: tabAnimation)
                                 .fill(
                                     LinearGradient(
                                         colors: [Color.nexoPurple.opacity(0.38), Color.nexoPurple.opacity(0.14)],
